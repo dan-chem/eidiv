@@ -1,4 +1,6 @@
 # einsatz/views.py (Ausschnitt: Imports – optional EinsatzTeilnahmeFormSet entfernen)
+import logging
+
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,7 +11,6 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.contrib.auth.decorators import login_required
 from django.forms import formset_factory
-from django.templatetags.static import static
 from django.utils.html import format_html_join
 
 from core.forms import TeilnahmeAlleMitgliederBaseFormSet, TeilnahmeAlleMitgliederForm
@@ -26,6 +27,8 @@ from .forms import (
     # EinsatzTeilnahmeFormSet,  # <- NICHT MEHR VERWENDEN
 )
 from .services import assign_running_number, render_html_to_pdf_bytes
+
+logger = logging.getLogger(__name__)
 
 def _build_grouped_rows(forms, members):
     rows = []
@@ -70,7 +73,7 @@ def einsatz_neu(request):
         if forms_valid:
             with transaction.atomic():
                 e = form.save(commit=False)
-                assign_running_number(e, type(e))
+                assign_running_number(e)
                 e.full_clean(); e.save(); form.save_m2m()
 
                 person = person_form.save(commit=False)
@@ -103,21 +106,26 @@ def einsatz_neu(request):
                         if mid in existing:
                             existing[mid].delete()
 
-            css_url = request.build_absolute_uri(static('css/print.css'))
-            html = render_to_string("einsatz/pdf.html", {"obj": e})
-            pdf_bytes = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
+            # PDF und Mail nach dem Speichern: Fehler fuehren nur zu einem Warnhinweis,
+            # damit der Nutzer nicht erneut speichert und ein Duplikat entsteht.
             try:
-                send_mail_with_pdf_to_active(
-                    subject="Neue Einsatzliste eingegangen",
-                    body_text="Automatische Nachricht: Eine neue Einsatzliste wurde erfasst.",
-                    pdf_bytes=pdf_bytes,
-                    filename=f"Einsatz_{e.nummer_formatiert}.pdf",
-                    fail_silently=False,  # Fehler explizit fangen
-                )
+                html = render_to_string("einsatz/pdf.html", {"obj": e})
+                pdf_bytes = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
             except Exception:
-                import logging
-                logging.getLogger(__name__).exception("Mailversand Einsatz %s fehlgeschlagen", e.nummer_formatiert)
-                messages.warning(request, "Einsatz gespeichert, aber E-Mail-Versand fehlgeschlagen. Bitte Admin informieren.")
+                logger.exception("PDF-Erzeugung Einsatz %s fehlgeschlagen", e.kennung)
+                messages.warning(request, "Einsatz gespeichert, aber das PDF konnte nicht erzeugt werden. Es wurde keine E-Mail versendet. Bitte Admin informieren.")
+            else:
+                try:
+                    send_mail_with_pdf_to_active(
+                        subject="Neue Einsatzliste eingegangen",
+                        body_text="Automatische Nachricht: Eine neue Einsatzliste wurde erfasst.",
+                        pdf_bytes=pdf_bytes,
+                        filename=f"Einsatz_{e.nummer_formatiert}.pdf",
+                        fail_silently=False,  # Fehler explizit fangen
+                    )
+                except Exception:
+                    logger.exception("Mailversand Einsatz %s fehlgeschlagen", e.kennung)
+                    messages.warning(request, "Einsatz gespeichert, aber E-Mail-Versand fehlgeschlagen. Bitte Admin informieren.")
             return redirect(reverse("einsatz_detail", args=[e.id]))
         else:
             # Sortiert nach Nachname, Vorname; aktive oben, JF unten
@@ -179,7 +187,7 @@ def einsatz_neu(request):
 @login_required
 def einsatz_detail(request, pk: int):
     obj = get_object_or_404(
-        Einsatz.objects.select_related(
+        Einsatz.objects.nicht_storniert().select_related(
             "stichwort", "einsatzleiter", "meldende_stelle", "person",
             "brandumfang", "brandausbreitung", "brandgut", "brandobjekt",
             "schadensereignis", "personenrettung_typ", "sicherheitswache",
@@ -200,7 +208,7 @@ def einsatz_detail(request, pk: int):
 
 @login_required
 def einsatz_pdf(request, pk: int):
-    obj = get_object_or_404(Einsatz, pk=pk)
+    obj = get_object_or_404(Einsatz.objects.nicht_storniert(), pk=pk)
     html = render_to_string("einsatz/pdf.html", {"obj": obj})
     pdf_bytes = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
@@ -213,8 +221,8 @@ def einsatz_liste(request):
     q = request.GET.get("q", "").strip()
     year = request.GET.get("year", "").strip()
     # Alle Einträge (ggf. nach Jahr/Filter eingeschränkt) und verfügbare Jahre für Tabs
-    qs = Einsatz.objects.select_related("stichwort").order_by("-year", "-seq")
-    years_qs = Einsatz.objects.order_by("-year").values_list("year", flat=True).distinct()
+    qs = Einsatz.objects.nicht_storniert().select_related("stichwort").order_by("-year", "-seq")
+    years_qs = Einsatz.objects.nicht_storniert().order_by("-year").values_list("year", flat=True).distinct()
     years = [y for y in years_qs if y is not None]
     if year.isdigit():
         qs = qs.filter(year=int(year))
@@ -224,7 +232,8 @@ def einsatz_liste(request):
             Q(objektname__icontains=q) |
             Q(einsatzgemeinde__icontains=q) |
             Q(strasse_hausnr__icontains=q) |
-            Q(plz_ort__icontains=q)
+            Q(plz_ort__icontains=q) |
+            Q(kennung__icontains=q)
         )
 
     paginator = Paginator(qs, 20)

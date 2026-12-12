@@ -2,7 +2,7 @@
 {% block content %}
 <div class="space-y-4">
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-xl font-semibold">Dienst {{ obj.nummer_formatiert }}</h1>
+    <h1 class="text-xl font-semibold">Dienst {{ obj.nummer_formatiert }} <span class="ml-1 text-sm font-normal text-slate-400">{{ obj.kennung }}</span></h1>
     <div class="flex flex-wrap gap-2">
       <a href="{% url 'index' %}" class="px-3 py-2 border rounded">Zurück zur Startseite</a>
       <a href="{% url 'dienst_pdf' obj.pk %}" class="px-3 py-2 border rounded text-blue-700 border-blue-300 hover:bg-blue-50">PDF speichern</a>

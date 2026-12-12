@@ -22,21 +22,21 @@ def index(request):
         overview_year = timezone.now().year
 
     # Zähler für das angezeigte Jahr
-    einsatz_count = Einsatz.objects.filter(year=overview_year).count()
-    dienst_count = Dienst.objects.filter(year=overview_year).count()
+    einsatz_count = Einsatz.objects.nicht_storniert().filter(year=overview_year).count()
+    dienst_count = Dienst.objects.nicht_storniert().filter(year=overview_year).count()
 
     # Jahres-Tabs für Startseite: verfügbare Jahre je Typ
-    einsatz_years_qs = Einsatz.objects.order_by("-year").values_list("year", flat=True).distinct()
+    einsatz_years_qs = Einsatz.objects.nicht_storniert().order_by("-year").values_list("year", flat=True).distinct()
     einsatz_years = [y for y in einsatz_years_qs if y is not None]
-    dienst_years_qs = Dienst.objects.order_by("-year").values_list("year", flat=True).distinct()
+    dienst_years_qs = Dienst.objects.nicht_storniert().order_by("-year").values_list("year", flat=True).distinct()
     dienst_years = [y for y in dienst_years_qs if y is not None]
 
     # Ggf. per GET-Parameter gefilterte Anzeige (recent lists)
 
-    recent_einsaetze_qs = Einsatz.objects.select_related("stichwort").filter(
+    recent_einsaetze_qs = Einsatz.objects.nicht_storniert().select_related("stichwort").filter(
         start_dt__lte=timezone.now()
     ).order_by("-start_dt", "-year", "-seq")
-    recent_dienste_qs = Dienst.objects.filter(
+    recent_dienste_qs = Dienst.objects.nicht_storniert().filter(
         start_dt__lte=timezone.now()
     ).order_by("-start_dt", "-year", "-seq")
     if e_year and e_year.isdigit():

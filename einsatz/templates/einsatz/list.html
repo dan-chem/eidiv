@@ -44,7 +44,7 @@
   <tbody>
     {% for obj in page_obj %}
     <tr class="border-b">
-      <td class="py-2 px-2 whitespace-nowrap">{{ obj.nummer_formatiert }}</td>
+      <td class="py-2 px-2 whitespace-nowrap">{{ obj.nummer_formatiert }}<div class="text-xs text-slate-400">{{ obj.kennung }}</div></td>
       <td class="py-2 px-2">{{ obj.stichwort }}</td>
       <td class="py-2 px-2">{{ obj.start_dt|date:"d.m.Y H:i" }}</td>
       <td class="py-2 px-2">{{ obj.ende_dt|date:"d.m.Y H:i" }}</td>

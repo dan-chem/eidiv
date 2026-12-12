@@ -121,6 +121,10 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # Schreibende Transaktionen sperren die DB sofort (BEGIN IMMEDIATE).
+        # Ohne das koennen zwei gleichzeitige Speichervorgaenge dieselbe Nummer ermitteln,
+        # denn select_for_update() wirkt unter SQLite nicht.
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE'},
     }
 }
 

@@ -8,7 +8,7 @@ Django und schreibt die systemd-Unit passend zu `APP_USER` und `APP_DIR`.
 ```bash
 git clone https://github.com/dan-chem/eidiv.git
 cd eidiv
-APP_USER=daniel APP_DIR=/home/daniel/eidiv CHECKOUT_REF=master scripts/install.sh
+APP_USER=daniel APP_DIR=/home/daniel/eidiv CHECKOUT_REF=vX.Y scripts/install.sh
 ```
 
 Die Variablen können für eine andere Installation angepasst werden, zum
@@ -37,6 +37,10 @@ bleiben.
 ```bash
 APP_DIR=/home/daniel/eidiv CHECKOUT_REF=vX.Y scripts/update.sh
 ```
+
+`CHECKOUT_REF` ist bei `install.sh` und `update.sh` Pflicht und muss ein
+Git-Tag sein (z. B. `v1.3.1`). Branches wie `master` werden abgelehnt, damit
+nur freigegebene Stände installiert werden.
 
 Das Skript legt vor Migrationen eine Sicherung von `db.sqlite3` unter
 `$APP_DIR/backups/` an und startet anschließend den Service neu.

@@ -38,6 +38,7 @@ class EinsatzDisplayTests(TestCase):
         self.einsatz = Einsatz.objects.create(
             year=2026,
             seq=1,
+            kennung="E-2026-0001",
             stichwort=stichwort,
             start_dt=datetime(2026, 5, 23, 10, 0, tzinfo=UTC),
             ende_dt=datetime(2026, 5, 23, 11, 0, tzinfo=UTC),
@@ -81,6 +82,7 @@ class EinsatzDisplayTests(TestCase):
         Einsatz.objects.create(
             year=2099,
             seq=1,
+            kennung="E-2099-0001",
             stichwort=self.einsatz.stichwort,
             start_dt=datetime(2099, 5, 23, 10, 0, tzinfo=UTC),
             ende_dt=datetime(2099, 5, 23, 11, 0, tzinfo=UTC),
@@ -118,3 +120,47 @@ class EinsatzDisplayTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
+
+
+class EinsatzNummernUndStornoTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(username="admin", password="secret")
+        self.client.force_login(self.admin)
+        self.stichwort = Einsatzstichwort.objects.create(bezeichnung="THL Ölspur", kategorie=Einsatzstichwort.KAT_THL)
+
+    def _neu_per_admin(self, objektname):
+        from django.contrib.admin.sites import site
+        from django.test import RequestFactory
+
+        request = RequestFactory().post("/")
+        request.user = self.admin
+        obj = Einsatz(
+            stichwort=self.stichwort,
+            start_dt=datetime(2026, 6, 1, 10, 0, tzinfo=UTC),
+            ende_dt=datetime(2026, 6, 1, 11, 0, tzinfo=UTC),
+            einsatzleiter_text="EL",
+            objektname=objektname,
+        )
+        site._registry[Einsatz].save_model(request, obj, form=None, change=False)
+        return obj
+
+    def test_neuanlage_im_admin_vergibt_nummer(self):
+        e = self._neu_per_admin("Kreuzung")
+        self.assertEqual((e.nummer_formatiert, e.kennung), ("001/2026", "E-2026-0001"))
+
+    def test_stornierte_einsaetze_ausserhalb_des_admins_ausgeblendet(self):
+        from core.services.nummern import stornieren
+
+        self._neu_per_admin("Sichtbarer Ort")
+        storno = self._neu_per_admin("Stornierter Ort")
+        stornieren(storno)
+
+        response = self.client.get(reverse("einsatz_liste"))
+        self.assertContains(response, "E-2026-0001")
+        self.assertNotContains(response, "E-2026-0002")
+        self.assertEqual(self.client.get(reverse("einsatz_detail", args=[storno.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("index") + "?e_year=2026").context["einsatz_count"], 1)
+
+        # Im Admin bleiben stornierte sichtbar
+        response = self.client.get(reverse("admin:einsatz_einsatz_changelist"))
+        self.assertContains(response, "E-2026-0002")

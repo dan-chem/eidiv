@@ -116,6 +116,23 @@ h3 {
   font-size: 14pt;
 }
 
+/* Eindeutige Kennung unter der laufenden Nummer */
+.document-number .document-id {
+  display: block;
+  color: #64748b;
+  font-size: 7pt;
+}
+
+.document-number .document-storno {
+  display: block;
+  margin-top: 2pt;
+  color: #b91c1c;
+  font-size: 8pt;
+  font-style: normal;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
 section {
   margin: 0 0 10pt;
   padding: 9pt 10pt;

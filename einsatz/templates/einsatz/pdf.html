@@ -19,6 +19,8 @@
   <div class="document-number">
     <span>Einsatznummer</span>
     <strong class="mono">{{ obj.nummer_formatiert }}</strong>
+    <small class="mono document-id">{{ obj.kennung }}</small>
+    {% if obj.storniert %}<em class="document-storno">Storniert</em>{% endif %}
   </div>
 </header>
 

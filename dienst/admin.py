@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -12,7 +13,10 @@ from django.templatetags.static import static
 from weasyprint import HTML  # für PDF
 
 from core.services.mail import send_mail_with_pdf_to_active
+from core.services.nummern import stornieren, stornierung_aufheben
 from core.utils.files import safe_filename
+
+from .services import assign_running_number
 
 from .models import (
     Dienst,
@@ -56,15 +60,15 @@ def _render_html_to_pdf_bytes(html: str, base_url=None) -> bytes:
 @admin.register(Dienst)
 class DienstAdmin(admin.ModelAdmin):
     date_hierarchy = "start_dt"
-    list_display = ("nummer_formatiert", "titel", "start_dt", "ende_dt", "obj_actions")
-    search_fields = ("titel",)
-    list_filter = ("year",)
-    readonly_fields = ("year", "seq", "nummer_formatiert", "dauer_stunden")
+    list_display = ("nummer_formatiert", "kennung", "storniert", "titel", "start_dt", "ende_dt", "obj_actions")
+    search_fields = ("titel", "kennung")
+    list_filter = ("storniert", "year")
+    readonly_fields = ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "dauer_stunden")
 
     fieldsets = (
         ("Allgemein", {"fields": ("titel", "start_dt", "ende_dt", "beschreibung")}),
         ("Nummer/Meta", {
-            "fields": ("year", "seq", "nummer_formatiert", "dauer_stunden"),
+            "fields": ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "dauer_stunden"),
             "classes": ("collapse",),
         }),
     )
@@ -100,6 +104,9 @@ class DienstAdmin(admin.ModelAdmin):
 
     def resend_mail(self, request, pk: int, *args, **kwargs):
         obj = get_object_or_404(Dienst, pk=pk)
+        if obj.storniert:
+            messages.error(request, f"Dienst {obj.kennung} ist storniert und wird nicht erneut versendet.")
+            return HttpResponseRedirect(reverse("admin:dienst_dienst_change", args=[obj.pk]))
         css_url = request.build_absolute_uri(static('css/print.css'))
         html = render_to_string("dienst/pdf.html", {"obj": obj, "print_css_url": css_url})
         pdf = _render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
@@ -117,6 +124,10 @@ class DienstAdmin(admin.ModelAdmin):
     @admin.action(description="PDF per Mail erneut senden")
     def action_resend_mail(self, request, queryset):
         total_sent = 0
+        storniert = queryset.filter(storniert=True).count()
+        if storniert:
+            messages.warning(request, f"{storniert} stornierte(r) Bericht(e) übersprungen.")
+        queryset = queryset.filter(storniert=False)
         for obj in queryset:
             html = render_to_string("dienst/pdf.html", {"obj": obj})
             pdf = _render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
@@ -129,4 +140,34 @@ class DienstAdmin(admin.ModelAdmin):
             )
         messages.success(request, f"E-Mails erneut versendet für {queryset.count()} Dienst(e) (Summe Empfänger: {total_sent}).")
 
-    actions = ["action_resend_mail"]
+    # Nummernvergabe auch bei Neuanlage im Admin (sonst NOT NULL-Fehler bei year/seq)
+    def save_model(self, request, obj, form, change):
+        if not change:
+            assign_running_number(obj)
+        super().save_model(request, obj, form, change)
+
+    # Endgueltig loeschen nur fuer Superuser; alle anderen stornieren
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser and super().has_delete_permission(request, obj)
+
+    @admin.action(description="Ausgewählte Dienste stornieren", permissions=["change"])
+    def action_stornieren(self, request, queryset):
+        anzahl = 0
+        for obj in queryset.filter(storniert=False):
+            stornieren(obj)
+            anzahl += 1
+        messages.success(request, f"{anzahl} Dienst-Bericht(e) storniert.")
+
+    @admin.action(description="Stornierung aufheben", permissions=["change"])
+    def action_stornierung_aufheben(self, request, queryset):
+        anzahl = 0
+        for obj in queryset.filter(storniert=True).order_by("year", "seq"):
+            try:
+                stornierung_aufheben(obj)
+                anzahl += 1
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+        if anzahl:
+            messages.success(request, f"Stornierung bei {anzahl} Dienst-Bericht(en) aufgehoben.")
+
+    actions = ["action_resend_mail", "action_stornieren", "action_stornierung_aufheben"]

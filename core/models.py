@@ -132,3 +132,29 @@ class MailEmpfaenger(models.Model):
 
     def __str__(self):
         return self.email
+
+
+class Nummernzaehler(models.Model):
+    """
+    Zaehler fuer die eindeutige Kennung (z. B. E-2026-0012) je Berichtstyp und Jahr.
+    Wird nur hochgezaehlt, nie zurueckgesetzt: Kennungen geloeschter oder
+    stornierter Berichte werden dadurch nie erneut vergeben.
+    """
+    typ = models.CharField(max_length=1)  # "E" = Einsatz, "D" = Dienst
+    year = models.PositiveIntegerField()
+    wert = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Nummernzähler"
+        verbose_name_plural = "Nummernzähler"
+        constraints = [models.UniqueConstraint(fields=["typ", "year"], name="unique_nummernzaehler_typ_year")]
+
+    def __str__(self):
+        return f"{self.typ}-{self.year}: {self.wert}"
+
+
+class BerichtQuerySet(models.QuerySet):
+    """Gemeinsamer QuerySet fuer Einsatz und Dienst."""
+
+    def nicht_storniert(self):
+        return self.filter(storniert=False)

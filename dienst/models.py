@@ -1,12 +1,17 @@
 # dienst/models.py
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Sum
-from core.models import Mitglied, Fahrzeug, Abrollbehaelter, Anhaenger
+from django.db.models import Q, Sum
+from core.models import Mitglied, Fahrzeug, Abrollbehaelter, Anhaenger, BerichtQuerySet
+from core.services.nummern import pruefe_jahr_unveraendert
 
 class Dienst(models.Model):
     year = models.PositiveIntegerField(editable=False)
     seq = models.PositiveIntegerField(editable=False)
+    # Eindeutige Kennung (D-2026-0005), wird nie wiederverwendet
+    kennung = models.CharField(max_length=16, unique=True, editable=False)
+    storniert = models.BooleanField(default=False, editable=False)
+    storniert_am = models.DateTimeField(null=True, blank=True, editable=False)
     titel = models.CharField(max_length=160)
     start_dt = models.DateTimeField()
     ende_dt = models.DateTimeField()
@@ -18,15 +23,26 @@ class Dienst(models.Model):
     anhaenger = models.ManyToManyField(Anhaenger, through="DienstAnhaenger", blank=True)
     teilnahmen = models.ManyToManyField(Mitglied, through="DienstTeilnahme", related_name="dienst_teilnahmen", blank=True)
 
+    objects = BerichtQuerySet.as_manager()
+
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["year", "seq"], name="unique_dienst_year_seq")]
+        constraints = [
+            # Stornierte Berichte geben ihre sichtbare Nummer frei
+            models.UniqueConstraint(
+                fields=["year", "seq"], condition=Q(storniert=False), name="unique_dienst_year_seq"
+            ),
+        ]
         ordering = ["-year", "-seq"]
+
+    def __str__(self):
+        return f"Dienst {self.nummer_formatiert}"
 
     @property
     def nummer_formatiert(self):
         return f"{self.seq:03d}/{self.year}"
 
     def clean(self):
+        pruefe_jahr_unveraendert(self)
         if self.start_dt and self.ende_dt and self.start_dt >= self.ende_dt:
             raise ValidationError("Ende muss nach Beginn liegen.")
 

@@ -17,6 +17,7 @@ class DienstDisplayTests(TestCase):
         self.dienst = Dienst.objects.create(
             year=2026,
             seq=1,
+            kennung="D-2026-0001",
             titel="Maschinistenuebung",
             start_dt=datetime(2026, 5, 22, 18, 0, tzinfo=UTC),
             ende_dt=datetime(2026, 5, 22, 20, 0, tzinfo=UTC),
@@ -101,3 +102,201 @@ class DienstDisplayTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
+
+
+from unittest import mock
+from zoneinfo import ZoneInfo
+
+from django.contrib.auth.models import Permission
+from django.core import mail
+from django.core.exceptions import ValidationError
+
+from core.models import MailEmpfaenger
+from core.services.nummern import stornieren, stornierung_aufheben
+
+from .services import assign_running_number
+
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def neuer_dienst(start, **kwargs):
+    d = Dienst(titel=kwargs.pop("titel", "Übung"), start_dt=start, ende_dt=start + (datetime(2000, 1, 1, 2) - datetime(2000, 1, 1)), **kwargs)
+    assign_running_number(d)
+    d.save()
+    return d
+
+
+class NummernvergabeTests(TestCase):
+    def test_laufnummer_und_kennung(self):
+        a = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+        b = neuer_dienst(datetime(2026, 3, 8, 18, 0, tzinfo=BERLIN))
+        c = neuer_dienst(datetime(2027, 1, 5, 18, 0, tzinfo=BERLIN))
+        self.assertEqual((a.nummer_formatiert, a.kennung), ("001/2026", "D-2026-0001"))
+        self.assertEqual((b.nummer_formatiert, b.kennung), ("002/2026", "D-2026-0002"))
+        self.assertEqual((c.nummer_formatiert, c.kennung), ("001/2027", "D-2027-0001"))
+
+    def test_jahr_aus_lokaler_zeit(self):
+        # 00:30 Uhr am Neujahrstag in Berlin ist in UTC noch der 31.12.
+        d = neuer_dienst(datetime(2027, 1, 1, 0, 30, tzinfo=BERLIN))
+        self.assertEqual(d.year, 2027)
+
+    def test_storno_des_neuesten_gibt_nummer_frei_kennung_bleibt_eindeutig(self):
+        neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+        b = neuer_dienst(datetime(2026, 3, 8, 18, 0, tzinfo=BERLIN))
+        stornieren(b)
+        c = neuer_dienst(datetime(2026, 3, 15, 18, 0, tzinfo=BERLIN))
+        self.assertEqual(c.nummer_formatiert, "002/2026")
+        self.assertEqual(c.kennung, "D-2026-0003")
+
+    def test_storno_eines_aelteren_laesst_luecke(self):
+        a = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+        neuer_dienst(datetime(2026, 3, 8, 18, 0, tzinfo=BERLIN))
+        stornieren(a)
+        c = neuer_dienst(datetime(2026, 3, 15, 18, 0, tzinfo=BERLIN))
+        self.assertEqual(c.nummer_formatiert, "003/2026")
+
+    def test_loeschen_gibt_nummer_frei_aber_nicht_die_kennung(self):
+        neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+        b = neuer_dienst(datetime(2026, 3, 8, 18, 0, tzinfo=BERLIN))
+        b.delete()
+        c = neuer_dienst(datetime(2026, 3, 15, 18, 0, tzinfo=BERLIN))
+        self.assertEqual((c.nummer_formatiert, c.kennung), ("002/2026", "D-2026-0003"))
+
+    def test_stornierung_aufheben_nur_wenn_nummer_frei(self):
+        a = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+        stornieren(a)
+        stornierung_aufheben(a)
+        self.assertFalse(Dienst.objects.get(pk=a.pk).storniert)
+
+        stornieren(a)
+        neuer_dienst(datetime(2026, 3, 8, 18, 0, tzinfo=BERLIN))  # bekommt 001/2026
+        with self.assertRaises(ValidationError):
+            stornierung_aufheben(a)
+        self.assertTrue(Dienst.objects.get(pk=a.pk).storniert)
+
+    def test_datum_nur_innerhalb_des_jahres_aenderbar(self):
+        d = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+        d.start_dt = datetime(2026, 12, 30, 18, 0, tzinfo=BERLIN)
+        d.ende_dt = datetime(2026, 12, 30, 20, 0, tzinfo=BERLIN)
+        d.full_clean()  # gleiches Jahr: erlaubt
+
+        d.start_dt = datetime(2027, 1, 2, 18, 0, tzinfo=BERLIN)
+        d.ende_dt = datetime(2027, 1, 2, 20, 0, tzinfo=BERLIN)
+        with self.assertRaises(ValidationError) as ctx:
+            d.full_clean()
+        self.assertIn("start_dt", ctx.exception.message_dict)
+
+
+class StornierteBerichteTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="user", password="secret")
+        self.client.force_login(self.user)
+        self.aktiv = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN), titel="Aktiver Dienst")
+        self.storno = neuer_dienst(datetime(2026, 3, 8, 18, 0, tzinfo=BERLIN), titel="Stornierter Dienst")
+        stornieren(self.storno)
+
+    def test_liste_und_startseite_ohne_stornierte(self):
+        for url in (reverse("dienst_liste"), reverse("index") + "?d_year=2026"):
+            response = self.client.get(url)
+            self.assertContains(response, "Aktiver Dienst")
+            self.assertContains(response, self.aktiv.kennung)
+            self.assertNotContains(response, "Stornierter Dienst")
+        self.assertEqual(self.client.get(reverse("index") + "?d_year=2026").context["dienst_count"], 1)
+
+    def test_detail_und_pdf_stornierter_berichte_nicht_erreichbar(self):
+        self.assertEqual(self.client.get(reverse("dienst_detail", args=[self.storno.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("dienst_pdf", args=[self.storno.pk])).status_code, 404)
+
+
+class DienstAdminTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(username="admin", password="secret")
+        self.client.force_login(self.admin)
+
+    def _inline_management(self):
+        data = {}
+        for prefix in ("dienstfahrzeug_set", "dienstabrollbehaelter_set", "dienstanhaenger_set", "dienstteilnahme_set"):
+            data[f"{prefix}-TOTAL_FORMS"] = "0"
+            data[f"{prefix}-INITIAL_FORMS"] = "0"
+        return data
+
+    def test_neuanlage_im_admin_vergibt_nummer(self):
+        data = {
+            "titel": "Admin-Dienst",
+            "start_dt_0": "2026-04-01", "start_dt_1": "18:00",
+            "ende_dt_0": "2026-04-01", "ende_dt_1": "20:00",
+            "beschreibung": "",
+            **self._inline_management(),
+        }
+        response = self.client.post(reverse("admin:dienst_dienst_add"), data)
+        self.assertEqual(response.status_code, 302)
+        d = Dienst.objects.get(titel="Admin-Dienst")
+        self.assertEqual((d.nummer_formatiert, d.kennung), ("001/2026", "D-2026-0001"))
+
+    def test_jahreswechsel_im_admin_wird_abgelehnt(self):
+        d = neuer_dienst(datetime(2026, 4, 1, 18, 0, tzinfo=BERLIN))
+        data = {
+            "titel": d.titel,
+            "start_dt_0": "2027-04-01", "start_dt_1": "18:00",
+            "ende_dt_0": "2027-04-01", "ende_dt_1": "20:00",
+            "beschreibung": "",
+            **self._inline_management(),
+        }
+        response = self.client.post(reverse("admin:dienst_dienst_change", args=[d.pk]), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Der Beginn muss im Jahr 2026 liegen")
+        d.refresh_from_db()
+        self.assertEqual(d.start_dt.year, 2026)
+
+    def test_stornieren_per_admin_aktion(self):
+        d = neuer_dienst(datetime(2026, 4, 1, 18, 0, tzinfo=BERLIN))
+        self.client.post(reverse("admin:dienst_dienst_changelist"), {
+            "action": "action_stornieren", "_selected_action": [d.pk],
+        })
+        d.refresh_from_db()
+        self.assertTrue(d.storniert)
+        self.assertIsNotNone(d.storniert_am)
+
+    def test_loeschen_nur_fuer_superuser(self):
+        staff = get_user_model().objects.create_user(username="staff", password="secret", is_staff=True)
+        staff.user_permissions.add(*Permission.objects.filter(codename__in=["view_dienst", "change_dienst", "delete_dienst"]))
+        d = neuer_dienst(datetime(2026, 4, 1, 18, 0, tzinfo=BERLIN))
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(reverse("admin:dienst_dienst_delete", args=[d.pk])).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("admin:dienst_dienst_delete", args=[d.pk])).status_code, 200)
+
+
+class DienstNeuPdfFehlerTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="user", password="secret")
+        self.client.force_login(self.user)
+        MailEmpfaenger.objects.create(email="wehr@example.org")
+
+    def _post(self):
+        data = {
+            "titel": "PDF-Test",
+            "start_dt_0": "2026-04-01", "start_dt_1": "18:00",
+            "ende_dt_0": "2026-04-01", "ende_dt_1": "20:00",
+            "beschreibung": "",
+        }
+        for prefix in ("fv", "ab", "an", "tn"):
+            data[f"{prefix}-TOTAL_FORMS"] = "0"
+            data[f"{prefix}-INITIAL_FORMS"] = "0"
+        return self.client.post(reverse("dienst_neu"), data, follow=True)
+
+    def test_pdf_fehler_fuehrt_zu_warnung_statt_serverfehler(self):
+        with mock.patch("dienst.views.render_html_to_pdf_bytes", side_effect=RuntimeError("kaputt")):
+            with self.assertLogs("dienst.views", level="ERROR"):
+                response = self._post()
+        self.assertEqual(response.status_code, 200)
+        d = Dienst.objects.get(titel="PDF-Test")
+        self.assertRedirects(response, reverse("dienst_detail", args=[d.pk]))
+        self.assertContains(response, "das PDF konnte nicht erzeugt werden")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_erfolgreiches_speichern_versendet_mail(self):
+        with mock.patch("dienst.views.render_html_to_pdf_bytes", return_value=b"%PDF-test"):
+            response = self._post()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)

@@ -11,13 +11,19 @@ from core.models import (
     Mitglied, Fahrzeug, Abrollbehaelter, Anhaenger, Zusatzstelle, Einsatzmittel,
     MeldendeStelle, Brandumfang, Brandausbreitung, Brandgut, Brandobjekt,
     Loeschwasserentnahmestelle, Schadensereignis, PersonenrettungTyp,
-    Sicherheitswache, Fehlalarm, Sonstige, Ortsfeuerwehr, Einsatzstichwort
+    Sicherheitswache, Fehlalarm, Sonstige, Ortsfeuerwehr, Einsatzstichwort,
+    BerichtQuerySet,
 )
+from core.services.nummern import pruefe_jahr_unveraendert
 
 class Einsatz(models.Model):
     year = models.PositiveIntegerField(editable=False)
     seq = models.PositiveIntegerField(editable=False)
     # Darstellung 001/2025 via property
+    # Eindeutige Kennung (E-2026-0012), wird nie wiederverwendet
+    kennung = models.CharField(max_length=16, unique=True, editable=False)
+    storniert = models.BooleanField(default=False, editable=False)
+    storniert_am = models.DateTimeField(null=True, blank=True, editable=False)
 
     stichwort = models.ForeignKey(Einsatzstichwort, on_delete=models.PROTECT)
     start_dt = models.DateTimeField()
@@ -63,8 +69,15 @@ class Einsatz(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = BerichtQuerySet.as_manager()
+
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["year", "seq"], name="unique_einsatz_year_seq")]
+        constraints = [
+            # Stornierte Berichte geben ihre sichtbare Nummer frei
+            models.UniqueConstraint(
+                fields=["year", "seq"], condition=Q(storniert=False), name="unique_einsatz_year_seq"
+            ),
+        ]
         ordering = ["-year", "-seq"]
 
     def __str__(self):
@@ -86,6 +99,7 @@ class Einsatz(models.Model):
         return round(self.dauer_minuten / 60.0, 2)
 
     def clean(self):
+        pruefe_jahr_unveraendert(self)
         if self.start_dt and self.ende_dt and self.start_dt >= self.ende_dt:
             raise ValidationError("Einsatzende muss nach Einsatzbeginn liegen.")
         if not (self.einsatzleiter or self.einsatzleiter_text):

@@ -7,7 +7,7 @@ APP_USER="${APP_USER:-daniel}"
 APP_DIR="${APP_DIR:-/home/$APP_USER/eidiv}"
 APP_GROUP="${APP_GROUP:-}"
 REPO_URL="${REPO_URL:-https://github.com/dan-chem/eidiv.git}"
-CHECKOUT_REF="${CHECKOUT_REF:-master}"
+CHECKOUT_REF="${CHECKOUT_REF:-}"  # Pflicht, nur Tags (z. B. v1.3.1)
 SERVICE_NAME="${SERVICE_NAME:-eidiv}"
 VENV_DIR="${VENV_DIR:-$APP_DIR/env}"
 BACKUP_DIR="${BACKUP_DIR:-$APP_DIR/backups}"
@@ -22,6 +22,20 @@ die() {
 run_as_app() {
   sudo -u "$APP_USER" -- "$@"
 }
+
+# Nur Tags sind als CHECKOUT_REF erlaubt: ein Tag zeigt immer auf denselben,
+# getesteten Stand, ein Branch dagegen auf einen beweglichen.
+checkout_tag() {
+  local repo="$1" tag="$2"
+  if ! run_as_app git -C "$repo" rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null; then
+    echo "Verfuegbare Tags (neueste zuerst):" >&2
+    run_as_app git -C "$repo" for-each-ref --sort=-v:refname --count=5 --format="%(refname:short)" refs/tags >&2
+    die "'$tag' ist kein Tag. Es sind nur Tags erlaubt, z. B. CHECKOUT_REF=v1.3.1."
+  fi
+  run_as_app git -C "$repo" -c advice.detachedHead=false checkout --detach "refs/tags/$tag"
+}
+
+[ -n "$CHECKOUT_REF" ] || die "CHECKOUT_REF fehlt. Erlaubt sind nur Tags, z. B. CHECKOUT_REF=v1.3.1 scripts/install.sh"
 
 id "$APP_USER" >/dev/null 2>&1 || die "Benutzer '$APP_USER' existiert nicht."
 case "$APP_DIR:$VENV_DIR" in
@@ -46,8 +60,8 @@ if [ ! -d "$APP_DIR/.git" ]; then
   fi
   run_as_app git clone "$REPO_URL" "$APP_DIR"
 fi
-run_as_app git -C "$APP_DIR" fetch --tags
-run_as_app git -C "$APP_DIR" checkout "$CHECKOUT_REF"
+run_as_app git -C "$APP_DIR" fetch --tags origin
+checkout_tag "$APP_DIR" "$CHECKOUT_REF"
 
 echo "[3/7] Virtuelle Python-Umgebung und Abhaengigkeiten"
 if [ ! -x "$VENV_DIR/bin/python" ]; then

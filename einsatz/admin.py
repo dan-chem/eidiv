@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -24,9 +25,10 @@ from .models import (
 )
 
 # PDF-Renderer aus der App
-from .services import render_html_to_pdf_bytes
+from .services import assign_running_number, render_html_to_pdf_bytes
 # Zentraler Mail-Service (alle Empfänger/BCC/Timeout etc.)
 from core.services.mail import send_mail_with_pdf_to_active
+from core.services.nummern import stornieren, stornierung_aufheben
 
 
 # Inlines
@@ -97,9 +99,10 @@ class EinsatzTeilnahmeInline(admin.TabularInline):
 @admin.register(Einsatz)
 class EinsatzAdmin(admin.ModelAdmin):
     date_hierarchy = "start_dt"
-    list_display = ("nummer_formatiert", "stichwort", "start_dt", "ende_dt", "einsatzgemeinde", "obj_actions")
-    list_filter = ("year", "stichwort__kategorie")
+    list_display = ("nummer_formatiert", "kennung", "storniert", "stichwort", "start_dt", "ende_dt", "einsatzgemeinde", "obj_actions")
+    list_filter = ("storniert", "year", "stichwort__kategorie")
     search_fields = (
+        "kennung",
         "objektname",
         "strasse_hausnr",
         "plz_ort",
@@ -109,7 +112,7 @@ class EinsatzAdmin(admin.ModelAdmin):
         "stichwort__bezeichnung",
         "stichwort__code",
     )
-    readonly_fields = ("year", "seq", "nummer_formatiert", "dauer_stunden")
+    readonly_fields = ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "dauer_stunden")
     autocomplete_fields = ("stichwort", "einsatzleiter", "meldende_stelle")
 
     fieldsets = (
@@ -134,7 +137,7 @@ class EinsatzAdmin(admin.ModelAdmin):
         }),
         ("Maßnahmen/Material", {"fields": ("einsatzmassnahmen",)}),
         ("Nummer/Meta", {
-            "fields": ("year", "seq", "nummer_formatiert", "dauer_stunden"),
+            "fields": ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "dauer_stunden"),
             "classes": ("collapse",),
         }),
     )
@@ -183,6 +186,9 @@ class EinsatzAdmin(admin.ModelAdmin):
     # Mail erneut mit PDF-Anhang verschicken (zentraler Mail-Service)
     def resend_mail(self, request, pk: int, *args, **kwargs):
         obj = get_object_or_404(Einsatz, pk=pk)
+        if obj.storniert:
+            messages.error(request, f"Einsatz {obj.kennung} ist storniert und wird nicht erneut versendet.")
+            return HttpResponseRedirect(reverse("admin:einsatz_einsatz_change", args=[obj.pk]))
         css_url = request.build_absolute_uri(static('css/print.css'))
         html = render_to_string("einsatz/pdf.html", {"obj": obj})
         pdf = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
@@ -200,6 +206,10 @@ class EinsatzAdmin(admin.ModelAdmin):
     @admin.action(description="PDF per Mail erneut senden")
     def action_resend_mail(self, request, queryset):
         total_sent = 0
+        storniert = queryset.filter(storniert=True).count()
+        if storniert:
+            messages.warning(request, f"{storniert} stornierte(r) Bericht(e) übersprungen.")
+        queryset = queryset.filter(storniert=False)
         for obj in queryset:
             html = render_to_string("einsatz/pdf.html", {"obj": obj})
             pdf = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
@@ -212,4 +222,34 @@ class EinsatzAdmin(admin.ModelAdmin):
             )
         messages.success(request, f"E-Mails erneut versendet für {queryset.count()} Einsatz(e) (Summe Empfänger: {total_sent}).")
 
-    actions = ["action_resend_mail"]
+    # Nummernvergabe auch bei Neuanlage im Admin (sonst NOT NULL-Fehler bei year/seq)
+    def save_model(self, request, obj, form, change):
+        if not change:
+            assign_running_number(obj)
+        super().save_model(request, obj, form, change)
+
+    # Endgueltig loeschen nur fuer Superuser; alle anderen stornieren
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser and super().has_delete_permission(request, obj)
+
+    @admin.action(description="Ausgewählte Einsätze stornieren", permissions=["change"])
+    def action_stornieren(self, request, queryset):
+        anzahl = 0
+        for obj in queryset.filter(storniert=False):
+            stornieren(obj)
+            anzahl += 1
+        messages.success(request, f"{anzahl} Einsatz-Bericht(e) storniert.")
+
+    @admin.action(description="Stornierung aufheben", permissions=["change"])
+    def action_stornierung_aufheben(self, request, queryset):
+        anzahl = 0
+        for obj in queryset.filter(storniert=True).order_by("year", "seq"):
+            try:
+                stornierung_aufheben(obj)
+                anzahl += 1
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+        if anzahl:
+            messages.success(request, f"Stornierung bei {anzahl} Einsatz-Bericht(en) aufgehoben.")
+
+    actions = ["action_resend_mail", "action_stornieren", "action_stornierung_aufheben"]

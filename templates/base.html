@@ -161,6 +161,13 @@ td.agt-off input {
 </nav>
 
   <main class="max-w-5xl mx-auto p-4">
+    {% if messages %}
+      <div class="mb-4 space-y-2">
+        {% for message in messages %}
+          <div role="alert" class="rounded border px-3 py-2 text-sm {% if message.level >= 40 %}border-red-300 bg-red-50 text-red-800{% elif message.level >= 30 %}border-amber-300 bg-amber-50 text-amber-900{% else %}border-green-300 bg-green-50 text-green-800{% endif %}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 

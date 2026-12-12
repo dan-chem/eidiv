@@ -1,4 +1,6 @@
 # dienst/views.py
+import logging
+
 from django import forms
 from django.contrib import messages
 from django.db import transaction
@@ -36,6 +38,8 @@ from .models import (
     DienstAnhaenger,
     DienstTeilnahme,
 )
+
+logger = logging.getLogger(__name__)
 
 common = {"class": "w-full border rounded px-2 py-1"}
 
@@ -155,21 +159,27 @@ def dienst_neu(request):
                         if mid in existing:
                             existing[mid].delete()
 
-            css_url = request.build_absolute_uri(static('css/print.css'))
-            html = render_to_string("dienst/pdf.html", {"obj": d, "print_css_url": css_url})
-            pdf_bytes = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
+            # PDF und Mail nach dem Speichern: Fehler fuehren nur zu einem Warnhinweis,
+            # damit der Nutzer nicht erneut speichert und ein Duplikat entsteht.
             try:
-                send_mail_with_pdf_to_active(
-                    subject="Neue Dienstliste eingegangen",
-                    body_text="Automatische Nachricht: Eine neue Dienstliste wurde erfasst.",
-                    pdf_bytes=pdf_bytes,
-                    filename=f"Dienst_{d.nummer_formatiert}.pdf",
-                    fail_silently=False,
-                )
+                css_url = request.build_absolute_uri(static('css/print.css'))
+                html = render_to_string("dienst/pdf.html", {"obj": d, "print_css_url": css_url})
+                pdf_bytes = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
             except Exception:
-                import logging
-                logging.getLogger(__name__).exception("Mailversand Dienst %s fehlgeschlagen", d.nummer_formatiert)
-                messages.warning(request, "Dienst gespeichert, aber E-Mail-Versand fehlgeschlagen. Bitte Admin informieren.")
+                logger.exception("PDF-Erzeugung Dienst %s fehlgeschlagen", d.kennung)
+                messages.warning(request, "Dienst gespeichert, aber das PDF konnte nicht erzeugt werden. Es wurde keine E-Mail versendet. Bitte Admin informieren.")
+            else:
+                try:
+                    send_mail_with_pdf_to_active(
+                        subject="Neue Dienstliste eingegangen",
+                        body_text="Automatische Nachricht: Eine neue Dienstliste wurde erfasst.",
+                        pdf_bytes=pdf_bytes,
+                        filename=f"Dienst_{d.nummer_formatiert}.pdf",
+                        fail_silently=False,
+                    )
+                except Exception:
+                    logger.exception("Mailversand Dienst %s fehlgeschlagen", d.kennung)
+                    messages.warning(request, "Dienst gespeichert, aber E-Mail-Versand fehlgeschlagen. Bitte Admin informieren.")
             return redirect(reverse("dienst_detail", args=[d.id]))
         else:
             members_active = list(Mitglied.objects.filter(jugendfeuerwehr=False).order_by("name", "vorname"))
@@ -218,7 +228,7 @@ def dienst_neu(request):
 @login_required
 def dienst_detail(request, pk: int):
     obj = get_object_or_404(
-        Dienst.objects.prefetch_related(
+        Dienst.objects.nicht_storniert().prefetch_related(
             "dienstfahrzeug_set__fahrzeug",
             "dienstanhaenger_set__anhaenger",
             "dienstabrollbehaelter_set__abrollbehaelter",
@@ -230,7 +240,7 @@ def dienst_detail(request, pk: int):
 
 @login_required
 def dienst_pdf(request, pk: int):
-    obj = get_object_or_404(Dienst, pk=pk)
+    obj = get_object_or_404(Dienst.objects.nicht_storniert(), pk=pk)
     html = render_to_string("dienst/pdf.html", {"obj": obj})
     pdf_bytes = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
@@ -242,13 +252,13 @@ def dienst_pdf(request, pk: int):
 def dienst_liste(request):
     q = request.GET.get("q", "").strip()
     year = request.GET.get("year", "").strip()
-    qs = Dienst.objects.order_by("-year", "-seq")
-    years_qs = Dienst.objects.order_by("-year").values_list("year", flat=True).distinct()
+    qs = Dienst.objects.nicht_storniert().order_by("-year", "-seq")
+    years_qs = Dienst.objects.nicht_storniert().order_by("-year").values_list("year", flat=True).distinct()
     years = [y for y in years_qs if y is not None]
     if year.isdigit():
         qs = qs.filter(year=int(year))
     if q:
-        qs = qs.filter(Q(titel__icontains=q))
+        qs = qs.filter(Q(titel__icontains=q) | Q(kennung__icontains=q))
 
     paginator = Paginator(qs, 20)
     page_obj = paginator.get_page(request.GET.get("page"))
