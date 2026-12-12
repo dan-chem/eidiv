@@ -1,0 +1,48 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+EiDiV is a Django 5.2 app (SQLite, server-rendered templates) for a German volunteer fire brigade. It records operations (`Einsatz`) and service/training sessions (`Dienst`), renders each one as a PDF with WeasyPrint, and emails the PDF to the configured recipients. The code, UI, commit messages and comments are in German: keep new identifiers, labels and messages in German to match.
+
+## Commands
+
+Local development uses the venv in `.venv/` (production installs use `env/`, see `scripts/install.sh`).
+
+```bash
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py runserver            # DEBUG defaults to 1 without .env; mails go to the console
+.venv/bin/python manage.py test                 # all tests (core, einsatz, dienst)
+.venv/bin/python manage.py test einsatz.tests.StichwortOptionsTests.test_option_labels_are_html_escaped  # one test
+.venv/bin/python manage.py makemigrations
+.venv/bin/python manage.py ensure_superuser     # idempotent; reads ADMIN_USERNAME/ADMIN_EMAIL/ADMIN_PASSWORD
+.venv/bin/python manage.py email_test [--with-pdf]  # sends a test mail to the active MailEmpfaenger
+```
+
+No linter or formatter is configured. `pydyf<0.11` is pinned on purpose in `requirements.txt`: WeasyPrint 62.x breaks with newer pydyf (`AttributeError: ... 'transform'`), so keep the pin until WeasyPrint is upgraded. WeasyPrint needs the system libraries cairo, pango and gdk-pixbuf (`scripts/install.sh` lists the apt packages). The views import `weasyprint` when the module loads, so without these libraries even `manage.py test` fails with `OSError: cannot load library 'pango-1.0-0'`.
+
+## Configuration
+
+`eidiv/settings.py` loads `.env` with python-dotenv (template: `.env.example`). Key variables: `DEBUG` (`"1"`/`"0"`, default 1), `SECRET_KEY`, `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` (comma-separated), `SITE_URL` (an https URL turns on secure cookies unless `USE_SECURE_COOKIES=0`), and the SMTP settings `EMAIL_*`, which apply only when `DEBUG=0`. The version shown in the page header comes from `core.__version__`; the `GIT_TAG` or `VERSION` environment variables override it (`eidiv/context_processors.py`). Bump `core/__init__.py` for a release.
+
+## Architecture
+
+Apps:
+- `core`: master and lookup data shared by both record types: `Mitglied` (members, with the flags `agt`, `jugendfeuerwehr` and others), `Fahrzeug`, `Anhaenger`, `Abrollbehaelter`, `Einsatzstichwort` (each with a `kategorie`: brand/thl/abc/info/sonstig) and many small `typ` lookup tables, plus `MailEmpfaenger` (the mail recipients). Data is maintained through Django admin. It also holds the shared mail service (`core/services/mail.py`), `safe_filename`, the attendance formset (`core/forms.py`), the login form and `index`.
+- `einsatz`: the operation record. `Einsatz` links to many `core` lookups and has several M2M relations through explicit models (`EinsatzFahrzeug`, `EinsatzTeilnahme`, …). Its forms and inline formsets are in `einsatz/forms.py`.
+- `dienst`: the same pattern for service sessions, but smaller. Its `DienstForm` and inline formsets are defined directly in `dienst/views.py`, not in a forms.py.
+- `pdfs`: an empty placeholder app.
+
+Patterns that run across the apps:
+- **Running numbers per year.** Records have the non-editable fields `year` and `seq`, unique together, and display as `nummer_formatiert` (`001/2026`). `assign_running_number` (in each app's `services.py`) fills them inside `transaction.atomic()` with `select_for_update`. The year comes from `start_dt`. Call it before the first save.
+- **Create view flow** (`einsatz_neu`, `dienst_neu`): the main form, one prefixed inline formset per related list (`lw`, `em`, `vf`, `ab`, `an`, `of`, `zs`) and the attendance formset `tn` are validated together and then saved in a single transaction. Next, `<app>/pdf.html` is rendered to a PDF and emailed through `send_mail_with_pdf_to_active` (BCC to the active `MailEmpfaenger`). A failed mail only adds a warning message: the record stays saved. Records have no edit view after creation, only list, detail and PDF.
+- **Attendance (`tn`)** is not an inline formset. It is a plain `formset_factory` over all members, with active members first and `jugendfeuerwehr` members after them. The view reconciles it by hand into `EinsatzTeilnahme`/`DienstTeilnahme` rows; `agt_minuten` is kept only for members with `agt`. Changing the member ordering breaks the alignment between forms and members (`_build_grouped_rows`).
+- **HTMX row adding.** "+ Zeile hinzufügen" buttons `hx-get` the `htmx_add_*` endpoints, sending `<prefix>-TOTAL_FORMS`. The view builds the next form with `fs._construct_form(idx)` and renders the matching `_<name>_row.html` partial. A new related list needs a formset, a prefix, a row partial, an htmx view, a URL and a section in `form.html`. HTMX 1.9 and Tailwind come from CDNs in `templates/base.html`, which also holds the client-side JS (row removal, select handling).
+- **PDF rendering.** `render_html_to_pdf_bytes` is duplicated in `einsatz/services.py` and `dienst/services.py`. It always applies `static/css/print.css`, found through the staticfiles finders. Downloads use `safe_filename`, because `nummer_formatiert` contains a `/`.
+- `einsatz/services.py:send_mail_with_pdf` is legacy and unused. New code uses `core/services/mail.py`.
+
+## Deployment
+
+`scripts/install.sh` (first install: apt packages, venv, `.env` with a generated `SECRET_KEY`, migrate, collectstatic, `ensure_superuser`, systemd unit running gunicorn on :8000 behind a reverse proxy) and `scripts/update.sh` (`CHECKOUT_REF` is required; backs up the SQLite DB to `$APP_DIR/backups/` before migrating, then restarts the service). Both are driven by the variables `APP_USER`, `APP_DIR`, `VENV_DIR`, `SERVICE_NAME` and `CHECKOUT_REF`. Static files are served by WhiteNoise.

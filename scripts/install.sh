@@ -35,7 +35,7 @@ getent group "$APP_GROUP" >/dev/null 2>&1 || die "Gruppe '$APP_GROUP' existiert 
 echo "[1/7] Systempakete installieren"
 sudo apt-get update
 sudo apt-get install -y \
-  python3-venv libcairo2 libpango-1.0-0 libgdk-pixbuf2.0-0 libffi-dev \
+  python3-venv libcairo2 libpango-1.0-0 libgdk-pixbuf-2.0-0 libffi-dev \
   shared-mime-info fonts-dejavu fonts-liberation libpangoft2-1.0-0 git
 
 echo "[2/7] Code bereitstellen: $APP_DIR"
