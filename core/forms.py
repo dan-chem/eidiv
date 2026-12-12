@@ -17,8 +17,9 @@ class CompatibleSplitDateTimeWidget(forms.SplitDateTimeWidget):
         return values
 
 
-def split_datetime_local_field() -> forms.SplitDateTimeField:
+def split_datetime_local_field(label=None) -> forms.SplitDateTimeField:
     return forms.SplitDateTimeField(
+        label=label,
         widget=CompatibleSplitDateTimeWidget(
             date_format="%Y-%m-%d",
             time_format="%H:%M",

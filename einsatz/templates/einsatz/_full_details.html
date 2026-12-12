@@ -1,65 +1,64 @@
-<div class="space-y-4 text-sm">
-  <section class="rounded border p-3">
-    <h3 class="font-semibold text-slate-700 mb-2">Allgemeine Einsatzdaten</h3>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-      <div><span class="font-medium">Stichwort:</span> {{ obj.stichwort|default:"-" }}</div>
-      <div><span class="font-medium">Kategorie:</span> {{ obj.stichwort.get_kategorie_display|default:"-" }}</div>
-      <div><span class="font-medium">Beginn:</span> {{ obj.start_dt|date:"d.m.Y H:i" }}</div>
-      <div><span class="font-medium">Ende:</span> {{ obj.ende_dt|date:"d.m.Y H:i" }}</div>
-      <div><span class="font-medium">Dauer:</span> {{ obj.dauer_stunden }} h</div>
-      <div><span class="font-medium">Meldende Stelle:</span> {{ obj.meldende_stelle|default:"-" }}</div>
-      <div><span class="font-medium">Einsatzleiter (Mitglied):</span> {{ obj.einsatzleiter|default:"-" }}</div>
-      <div><span class="font-medium">Einsatzleiter (Text):</span> {{ obj.einsatzleiter_text|default:"-" }}</div>
-      <div><span class="font-medium">Erfasst:</span> {{ obj.created_at|date:"d.m.Y H:i" }}</div>
+<div class="space-y-4 text-sm text-slate-800">
+  <section class="detail-card">
+    <h3 class="detail-title">Allgemeine Einsatzdaten</h3>
+    <div class="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
+      <div><span class="detail-label">Stichwort</span>{{ obj.stichwort|default:"-" }}</div>
+      <div><span class="detail-label">Kategorie</span>{{ obj.stichwort.get_kategorie_display|default:"-" }}</div>
+      <div><span class="detail-label">Beginn</span>{{ obj.start_dt|date:"d.m.Y H:i" }}</div>
+      <div><span class="detail-label">Ende</span>{{ obj.ende_dt|date:"d.m.Y H:i" }}</div>
+      <div><span class="detail-label">Dauer</span>{{ obj.dauer_stunden }} h</div>
+      <div><span class="detail-label">Meldende Stelle</span>{{ obj.meldende_stelle|default:"-" }}</div>
+      <div><span class="detail-label">Einsatzleiter (Mitglied)</span>{{ obj.einsatzleiter|default:"-" }}</div>
+      <div><span class="detail-label">Einsatzleiter (Text)</span>{{ obj.einsatzleiter_text|default:"-" }}</div>
     </div>
   </section>
 
-  <section class="rounded border p-3">
-    <h3 class="font-semibold text-slate-700 mb-2">Einsatzort</h3>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-      <div><span class="font-medium">Objektname:</span> {{ obj.objektname|default:"-" }}</div>
-      <div><span class="font-medium">Straße/Hausnummer:</span> {{ obj.strasse_hausnr|default:"-" }}</div>
-      <div><span class="font-medium">PLZ/Ort:</span> {{ obj.plz_ort|default:"-" }}</div>
-      <div><span class="font-medium">Gemeinde:</span> {{ obj.einsatzgemeinde|default:"-" }}</div>
-      <div><span class="font-medium">Landkreis:</span> {{ obj.landkreis|default:"-" }}</div>
+  <section class="detail-card">
+    <h3 class="detail-title">Einsatzort</h3>
+    <div class="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
+      <div><span class="detail-label">Objektname</span>{{ obj.objektname|default:"-" }}</div>
+      <div><span class="detail-label">Straße/Hausnummer</span>{{ obj.strasse_hausnr|default:"-" }}</div>
+      <div><span class="detail-label">PLZ/Ort</span>{{ obj.plz_ort|default:"-" }}</div>
+      <div><span class="detail-label">Gemeinde</span>{{ obj.einsatzgemeinde|default:"-" }}</div>
+      <div><span class="detail-label">Landkreis</span>{{ obj.landkreis|default:"-" }}</div>
     </div>
   </section>
 
-  <section class="rounded border p-3">
-    <h3 class="font-semibold text-slate-700 mb-2">Angaben zur Person</h3>
+  <section class="detail-card">
+    <h3 class="detail-title">Angaben zur Person</h3>
     {% if obj.person %}
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-        <div><span class="font-medium">Typ:</span> {{ obj.person.get_typ_display }}</div>
-        <div><span class="font-medium">Name:</span> {{ obj.person.name_vorname }}</div>
-        <div><span class="font-medium">Straße/Hausnummer:</span> {{ obj.person.strasse_hausnr|default:"-" }}</div>
-        <div><span class="font-medium">PLZ/Ort:</span> {{ obj.person.plz_ort|default:"-" }}</div>
-        <div><span class="font-medium">Telefon:</span> {{ obj.person.telefon|default:"-" }}</div>
-        <div><span class="font-medium">KFZ-Kennzeichen:</span> {{ obj.person.kfz_kennz|default:"-" }}</div>
-        <div><span class="font-medium">Kostenbefreit:</span> {{ obj.person.kostenbefreit|yesno:"Ja,Nein" }}</div>
-        <div><span class="font-medium">Begründung:</span> {{ obj.person.begruendung|default:"-" }}</div>
+      <div class="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
+        <div><span class="detail-label">Typ</span>{{ obj.person.get_typ_display|default:"-" }}</div>
+        <div><span class="detail-label">Name</span>{{ obj.person.name_vorname|default:"-" }}</div>
+        <div><span class="detail-label">Straße/Hausnummer</span>{{ obj.person.strasse_hausnr|default:"-" }}</div>
+        <div><span class="detail-label">PLZ/Ort</span>{{ obj.person.plz_ort|default:"-" }}</div>
+        <div><span class="detail-label">Telefon</span>{{ obj.person.telefon|default:"-" }}</div>
+        <div><span class="detail-label">KFZ-Kennzeichen</span>{{ obj.person.kfz_kennz|default:"-" }}</div>
+        <div><span class="detail-label">Kostenbefreit</span>{{ obj.person.kostenbefreit|yesno:"Ja,Nein" }}</div>
+        <div><span class="detail-label">Begründung</span>{{ obj.person.begruendung|default:"-" }}</div>
       </div>
     {% else %}
-      <div class="text-slate-500">-</div>
+      <div class="text-slate-500">Keine Angaben.</div>
     {% endif %}
   </section>
 
-  <section class="rounded border p-3">
-    <h3 class="font-semibold text-slate-700 mb-2">Brand und technische Hilfeleistung</h3>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-      <div><span class="font-medium">Brandumfang:</span> {{ obj.brandumfang|default:"-" }}</div>
-      <div><span class="font-medium">Brandausbreitung:</span> {{ obj.brandausbreitung|default:"-" }}</div>
-      <div><span class="font-medium">Brandgut:</span> {{ obj.brandgut|default:"-" }}</div>
-      <div><span class="font-medium">Brandobjekt:</span> {{ obj.brandobjekt|default:"-" }}</div>
-      <div><span class="font-medium">Schadensereignis:</span> {{ obj.schadensereignis|default:"-" }}</div>
-      <div><span class="font-medium">Personenrettung:</span> {{ obj.personenrettung_typ|default:"-" }}</div>
-      <div><span class="font-medium">Anzahl geretteter Personen:</span> {{ obj.personenrettung_anzahl|default_if_none:"-" }}</div>
-      <div><span class="font-medium">Sicherheitswache:</span> {{ obj.sicherheitswache|default:"-" }}</div>
-      <div><span class="font-medium">Fehlalarm:</span> {{ obj.fehlalarm|default:"-" }}</div>
-      <div><span class="font-medium">Sonstige:</span> {{ obj.sonstige|default:"-" }}</div>
+  <section class="detail-card">
+    <h3 class="detail-title">Brand und technische Hilfeleistung</h3>
+    <div class="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
+      <div><span class="detail-label">Brandumfang</span>{{ obj.brandumfang|default:"-" }}</div>
+      <div><span class="detail-label">Brandausbreitung</span>{{ obj.brandausbreitung|default:"-" }}</div>
+      <div><span class="detail-label">Brandgut</span>{{ obj.brandgut|default:"-" }}</div>
+      <div><span class="detail-label">Brandobjekt</span>{{ obj.brandobjekt|default:"-" }}</div>
+      <div><span class="detail-label">Schadensereignis</span>{{ obj.schadensereignis|default:"-" }}</div>
+      <div><span class="detail-label">Personenrettung</span>{{ obj.personenrettung_typ|default:"-" }}</div>
+      <div><span class="detail-label">Anzahl geretteter Personen</span>{{ obj.personenrettung_anzahl|default_if_none:"-" }}</div>
+      <div><span class="detail-label">Sicherheitswache</span>{{ obj.sicherheitswache|default:"-" }}</div>
+      <div><span class="detail-label">Fehlalarm</span>{{ obj.fehlalarm|default:"-" }}</div>
+      <div><span class="detail-label">Sonstige</span>{{ obj.sonstige|default:"-" }}</div>
     </div>
-    <h4 class="font-medium mt-3 mb-1">Löschwasserentnahmestellen</h4>
+    <h4 class="detail-subtitle">Löschwasserentnahmestellen</h4>
     <div class="overflow-x-auto">
-      <table class="w-full">
+      <table class="detail-table">
         <thead><tr><th>Entnahmestelle</th><th>Menge</th></tr></thead>
         <tbody>
           {% for lw in obj.loeschwasser.all %}
@@ -72,10 +71,10 @@
     </div>
   </section>
 
-  <section class="rounded border p-3">
-    <h3 class="font-semibold text-slate-700 mb-2">Fahrzeuge, Anhänger und beteiligte Stellen</h3>
+  <section class="detail-card">
+    <h3 class="detail-title">Fahrzeuge, Anhänger und beteiligte Stellen</h3>
     <div class="overflow-x-auto">
-      <table class="w-full">
+      <table class="detail-table">
         <thead><tr><th>Art</th><th>Bezeichnung</th><th>km</th><th>Std.</th><th>Erforderlich</th></tr></thead>
         <tbody>
           {% for row in obj.einsatzfahrzeug_set.all %}
@@ -97,7 +96,7 @@
         </tbody>
       </table>
     </div>
-    <h4 class="font-medium mt-3 mb-1">Zusätzliche anwesende Stellen</h4>
+    <h4 class="detail-subtitle">Zusätzliche anwesende Stellen</h4>
     <ul class="list-disc ml-5">
       {% for row in obj.einsatzzusatzstelle_set.all %}
         <li>{{ row.zusatzstelle }}</li>
@@ -107,10 +106,10 @@
     </ul>
   </section>
 
-  <section class="rounded border p-3">
-    <h3 class="font-semibold text-slate-700 mb-2">Einsatzmittel und Maßnahmen</h3>
+  <section class="detail-card">
+    <h3 class="detail-title">Einsatzmittel und Maßnahmen</h3>
     <div class="overflow-x-auto">
-      <table class="w-full mb-3">
+      <table class="detail-table mb-3">
         <thead><tr><th>Artikel</th><th>Anzahl</th></tr></thead>
         <tbody>
           {% for row in obj.einsatzeinsatzmittel_set.all %}
@@ -121,14 +120,14 @@
         </tbody>
       </table>
     </div>
-    <div><span class="font-medium">Einsatzmaßnahmen / verwendetes Material:</span></div>
+    <div class="mt-4"><span class="detail-label">Einsatzmaßnahmen / verwendetes Material</span></div>
     <div class="whitespace-pre-wrap">{{ obj.einsatzmassnahmen|default:"-" }}</div>
   </section>
 
-  <section class="rounded border p-3">
-    <h3 class="font-semibold text-slate-700 mb-2">Eingesetztes Personal</h3>
+  <section class="detail-card">
+    <h3 class="detail-title">Eingesetztes Personal</h3>
     <div class="overflow-x-auto">
-      <table class="w-full">
+      <table class="detail-table">
         <thead><tr><th>Mitglied</th><th>Gruppe</th><th>Fahrzeug/Funktion</th><th>AGT (Min)</th></tr></thead>
         <tbody>
           {% for row in obj.einsatzteilnahme_set.all %}
@@ -146,16 +145,16 @@
     </div>
   </section>
 
-  <section class="rounded border p-3">
-    <h3 class="font-semibold text-slate-700 mb-2">Statistik</h3>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-      <div><span class="font-medium">Dauer:</span> {{ obj.dauer_stunden }} h</div>
-      <div><span class="font-medium">Gesamtstunden:</span> {{ obj.gesamtstunden }}</div>
-      <div><span class="font-medium">Personal:</span> {{ obj.teilnehmer_anzahl }}</div>
-      <div><span class="font-medium">Hauptamtlich:</span> {{ obj.teilnehmer_hauptamtlich }}</div>
-      <div><span class="font-medium">Ehrenamtlich:</span> {{ obj.teilnehmer_ehrenamtlich }}</div>
-      <div><span class="font-medium">Kilometer gesamt:</span> {{ obj.summe_kilometer }}</div>
-      <div><span class="font-medium">Fahrzeugstunden:</span> {{ obj.summe_fahrzeugstunden }}</div>
+  <section class="detail-card">
+    <h3 class="detail-title">Statistik</h3>
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div class="stat-tile"><span class="stat-label">Dauer</span><span class="stat-value">{{ obj.dauer_stunden }} h</span></div>
+      <div class="stat-tile"><span class="stat-label">Gesamtstunden</span><span class="stat-value">{{ obj.gesamtstunden }}</span></div>
+      <div class="stat-tile"><span class="stat-label">Personal</span><span class="stat-value">{{ obj.teilnehmer_anzahl }}</span></div>
+      <div class="stat-tile"><span class="stat-label">Hauptamtlich</span><span class="stat-value">{{ obj.teilnehmer_hauptamtlich }}</span></div>
+      <div class="stat-tile"><span class="stat-label">Ehrenamtlich</span><span class="stat-value">{{ obj.teilnehmer_ehrenamtlich }}</span></div>
+      <div class="stat-tile"><span class="stat-label">Kilometer gesamt</span><span class="stat-value">{{ obj.summe_kilometer }}</span></div>
+      <div class="stat-tile"><span class="stat-label">Fahrzeugstunden</span><span class="stat-value">{{ obj.summe_fahrzeugstunden }}</span></div>
     </div>
   </section>
 </div>

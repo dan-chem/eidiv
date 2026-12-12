@@ -1,6 +1,21 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
-<h1 class="text-xl font-semibold mb-4">Einsatz erfassen</h1>
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold text-slate-900">Einsatz erfassen</h1>
+  <p class="text-sm text-slate-500">Pflichtangaben: Stichwort, Beginn, Ende und Einsatzleiter. Die Nummer wird beim Speichern vergeben.</p>
+</div>
+{% if request.method == "POST" %}
+  <div role="alert" class="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+    <p class="font-semibold">Der Bericht wurde noch nicht gespeichert. Bitte folgende Angaben prüfen:</p>
+    <ul class="mt-1 list-disc pl-5">
+      {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+      {% for field in form %}{% for err in field.errors %}<li>{{ field.label }}: {{ err }}</li>{% endfor %}{% endfor %}
+      {% for field in person_form %}{% for err in field.errors %}<li>Person – {{ field.label }}: {{ err }}</li>{% endfor %}{% endfor %}
+      <li class="list-none -ml-5 mt-1 text-red-700/80">Weitere Hinweise stehen gegebenenfalls direkt bei den Tabellen.</li>
+    </ul>
+  </div>
+{% endif %}
 
 <form method="post" class="space-y-8" data-disable-on-submit>
   {% csrf_token %}
@@ -71,7 +86,7 @@
 
   <!-- Angaben zur Person -->
   <section class="bg-white p-4 rounded shadow">
-    <h2 class="font-semibold mb-3">Angaben zur Person</h2>
+    <h2 class="font-semibold mb-3">Angaben zur Person <span class="text-sm font-normal text-slate-500">(optional)</span></h2>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div><label class="block text-sm font-medium">Typ</label>{{ person_form.typ }}</div>
       <div><label class="block text-sm font-medium">Name, Vorname</label>{{ person_form.name_vorname }}</div>
@@ -328,120 +343,26 @@
 </section>
 
 
-  <div>
-    <button type="submit" data-saving-button class="px-4 py-2 bg-blue-600 text-white rounded inline-flex items-center gap-2">
+  <div class="save-bar">
+    <div class="min-w-0">
+      <p class="text-sm text-slate-700" aria-live="polite" data-teilnehmer-zaehler><span class="font-semibold tabular-nums" data-zaehler-gesamt>0</span> <span data-zaehler-wort>Personen</span> ausgewählt<span class="text-slate-500" data-zaehler-jf-wrap hidden> (davon <span class="tabular-nums" data-zaehler-jf>0</span> Jugendfeuerwehr)</span></p>
+      <p class="hidden text-xs text-slate-500 sm:block">Nach dem Speichern wird das PDF automatisch an die Führungskräfte verschickt.</p>
+    </div>
+    <div class="flex items-center gap-2">
+    <a href="{% url 'einsatz_liste' %}" class="btn btn-secondary">Abbrechen</a>
+    <button type="submit" data-saving-button class="btn btn-primary inline-flex items-center gap-2">
       <span data-label-default>Speichern</span>
       <span data-label-saving class="hidden inline-flex items-center gap-2">
         <span class="inline-block h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" aria-hidden="true"></span>
         Wird gespeichert ...
       </span>
     </button>
+    </div>
   </div>
 </form>
 
-<script>
-  (function() {
-    const katSelect = document.getElementById("id_stichwort_kategorie");
-    const brand = document.getElementById("brand-section");
-    const thl = document.getElementById("thl-section");
+<script src="{% static 'js/einsatz-form.js' %}"></script>
 
-    function hideBoth() {
-      brand?.classList.add("hidden");
-      thl?.classList.add("hidden");
-    }
-    function showBrand() {
-      brand?.classList.remove("hidden");
-      thl?.classList.add("hidden");
-    }
-    function showTHL() {
-      thl?.classList.remove("hidden");
-      brand?.classList.add("hidden");
-    }
-    function updateSectionsByKat() {
-      const kat = (katSelect?.value || "").toLowerCase();
-      if (kat === "brand") {
-        showBrand();
-      } else if (kat === "thl" || kat === "abc") {
-        showTHL();
-      } else if (kat === "info" || kat === "sonstig" || kat === "") {
-        hideBoth();
-      } else {
-        hideBoth();
-      }
-    }
-    if (katSelect) {
-      updateSectionsByKat();            // Initial
-      katSelect.addEventListener("change", updateSectionsByKat);
-    }
-  })();
-</script>
-
-<script>
-  // Teilnahme-Checkbox steuert Eingaben; AGT-Minuten nur für AGT-Mitglieder
-  (function(){
-    const rows = document.querySelectorAll('#tn_tbody_active tr[data-search], #tn_tbody_jf tr[data-search]');
-    function updateRow(tr){
-      const isAGT = tr.getAttribute('data-agt') === '1';
-      const cb = tr.querySelector('input[type="checkbox"]');
-      const fun = tr.querySelector('input[name$="-fahrzeug_funktion"]');
-      const agt = tr.querySelector('input[name$="-agt_minuten"]');
-      const agtTd = agt ? agt.closest('td') : null;
-      if (!cb || !fun || !agt || !agtTd) return;
-
-      const checked = cb.checked;
-
-      // Fahrzeug/Funktion nur bei Teilnahme
-      fun.disabled = !checked;
-
-      // AGT-Minuten:
-      if (isAGT) {
-        // AGT-Mitglied → Feld nur bei Teilnahme aktiv, keine starke Ausgrauung
-        agt.disabled = !checked;
-        agtTd.classList.remove('agt-off');
-      } else {
-        // KEIN AGT → Feld immer disabled und deutlich ausgegraut
-        agt.value = "";
-        agt.disabled = true;
-        agtTd.classList.add('agt-off');
-      }
-
-      if (!checked) {
-        fun.value = "";
-        // bei AGT lassen wir agt leer, aber keine agt-off Markierung (nur Nicht-AGT ist "deutlich" grau)
-        if (isAGT) agt.value = "";
-      }
-    }
-    rows.forEach(tr => {
-      const cb = tr.querySelector('input[type="checkbox"]');
-      if (cb) {
-        cb.addEventListener('change', () => updateRow(tr));
-        updateRow(tr); // initial
-      }
-    });
-  })();
-
-  // Live-Suche: nur Datenzeilen filtern (nicht die Buchstaben-Köpfe)
-  (function(){
-    const q = document.getElementById('memberFilterEinsatz');
-    const containers = ['tn_tbody_active', 'tn_tbody_jf']
-      .map(id => document.getElementById(id))
-      .filter(Boolean);
-
-    function filterRows(){
-      const term = (q?.value || '').trim().toLowerCase();
-      containers.forEach(tb => {
-        tb.querySelectorAll('tr[data-search]').forEach(tr => {
-          const hay = (tr.dataset.search || '').toLowerCase();
-          const show = !term || hay.includes(term);
-          tr.style.display = show ? '' : 'none';
-        });
-      });
-    }
-    if (q) {
-      q.addEventListener('input', filterRows);
-      filterRows();
-    }
-  })();
-</script>
+<script src="{% static 'js/teilnahme.js' %}"></script>
 
 {% endblock %}

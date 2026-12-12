@@ -1,0 +1,157 @@
+/*
+ * Eingabedatei fuer Tailwind. Erzeugt static/css/app.css ueber scripts/build-css.sh.
+ * Nach Aenderungen an Templates (neue Tailwind-Klassen) oder an dieser Datei neu bauen.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Wiederkehrende Bausteine der Oberflaeche */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2;
+  }
+  .btn-primary { @apply bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-secondary { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
+  .btn-ghost { @apply text-brand-700 shadow-none hover:bg-brand-50; }
+  .btn-link { @apply ml-3 font-medium text-brand-700 hover:underline; }
+
+  .nav-link { @apply rounded-md px-2.5 py-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900; }
+  .nav-link-active { @apply bg-brand-50 font-medium text-brand-700; }
+
+  .pill { @apply inline-block rounded-full border border-slate-200 px-3 py-1 text-slate-600 hover:bg-slate-50; }
+  .pill-active { @apply border-brand-200 bg-brand-50 font-medium text-brand-700; }
+
+  /* Listen */
+  .list-table thead tr { @apply bg-slate-50; }
+  .list-table th { @apply border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .list-table tbody tr { @apply border-b border-slate-100 last:border-0 hover:bg-brand-50/40; }
+
+  /* Einsatzkategorien */
+  .kat { @apply mr-1 inline-block rounded px-1.5 py-0.5 align-middle text-[0.7rem] font-semibold uppercase tracking-wide; }
+  .kat-brand { @apply bg-red-50 text-red-700; }
+  .kat-thl { @apply bg-blue-50 text-blue-700; }
+  .kat-abc { @apply bg-amber-50 text-amber-800; }
+  .kat-info { @apply bg-sky-50 text-sky-700; }
+  .kat-sonstig { @apply bg-slate-100 text-slate-600; }
+  .kat-jugend { @apply bg-emerald-50 text-emerald-700; }
+  .kat-swatch { @apply mr-2 inline-block h-3 w-3 rounded-sm align-[-1px]; }
+  .kat-diagramm path { stroke: #fff; stroke-width: 2; stroke-linejoin: round; transition: opacity .15s; }
+  .kat-diagramm:hover path { opacity: .55; }
+  .kat-diagramm path:hover { opacity: 1; }
+
+  /* Detailansicht */
+  .detail-card { @apply rounded-lg border border-slate-200 bg-white p-4 shadow-sm; }
+  .detail-title { @apply mb-3 text-base font-semibold text-brand-700; }
+  .detail-subtitle { @apply mb-2 mt-5 text-sm font-semibold text-slate-700; }
+  .detail-label { @apply block text-xs font-medium uppercase tracking-wide text-slate-500; }
+  .detail-table { @apply w-full text-left; }
+  .detail-table th { @apply text-left text-xs uppercase tracking-wide; }
+  .stat-tile { @apply rounded-md border border-slate-200 bg-slate-50 px-3 py-2; }
+  .stat-label { @apply block text-xs font-medium uppercase tracking-wide text-slate-500; }
+  .stat-value { @apply block text-lg font-semibold text-slate-900; }
+  .report-mark-web { @apply flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-2xl font-bold text-white; }
+
+  /* Formulare: Speichern-Leiste bleibt beim Scrollen sichtbar */
+  .save-bar { @apply sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-lg sm:border sm:shadow-md; }
+}
+
+/* Eigene Ergaenzungen (frueher als <style> in templates/base.html) */
+:root{
+    --brand-50:#eff6ff;
+    --brand-100:#dbeafe;
+    --brand-200:#bfdbfe;
+    --brand-600:#2563eb;
+    --brand-700:#1d4ed8;
+
+    --muted-50:#f8fafc;    /* slate-50 */
+    --muted-100:#f1f5f9;   /* slate-100 */
+    --muted-200:#e2e8f0;   /* slate-200 */
+    --muted-600:#475569;   /* slate-600 */
+    --ok-50:#dcfce7;       /* green-50 */
+    --ok-700:#166534;      /* green-700 */
+    --info-50:#e0f2fe;     /* sky-50 */
+    --info-700:#075985;    /* sky-700 */
+  }
+
+  body { background-color: var(--muted-50); }
+
+  /* Karten-Optik für Abschnitte (alle vorhandenen .bg-white.p-4.rounded.shadow) */
+  section.bg-white.p-4.rounded.shadow {
+    border-left: 4px solid var(--brand-100);
+  }
+  section.bg-white.p-4.rounded.shadow > h2 {
+    color: var(--brand-700);
+    display: flex; align-items: center; gap: .5rem;
+  }
+  section.bg-white.p-4.rounded.shadow > h2::before {
+    content: "";
+    width: .5rem; height: .5rem; border-radius: 9999px;
+    background: var(--brand-600); opacity: .15;
+    display: inline-block;
+  }
+
+  /* Tabellen: dezente Kopfzeile + Zebra */
+  table thead tr { background: var(--muted-100); }
+  table thead th { color: var(--muted-600); font-weight: 600; }
+  table tbody tr:nth-child(even) { background: #ffffff; }
+  table tbody tr:nth-child(odd) { background: #fcfcfd; }
+
+  /* Fokus auf Inputs in Markenfarbe */
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--brand-600) !important;
+    box-shadow: 0 0 0 3px rgba(37,99,235,.2);
+  }
+
+  /* Einheitliches Styling für Eingaben innerhalb von Tabellen (Formset-Zeilen) */
+  table input, table select, table textarea {
+    padding: .375rem .5rem;
+    border: 1px solid #e5e7eb;
+    border-radius: .375rem;
+    background: transparent;
+  }
+  /* Vergrößere Abstand der Tabellenzellen und der Grid-Felder in Karten */
+  table th, table td { padding: .75rem .75rem; }
+  section.bg-white.p-4.rounded.shadow .grid { gap: 1.25rem; }
+
+  /* Verberge automatisch das versteckte id-Feld in Formsets (sichtbare ID-Felder stören UI) */
+  input[name$='-id'] { display: none !important; }
+
+  /* Badges */
+  .badge {
+    display: inline-block;
+    font-size: .75rem;
+    line-height: 1rem;
+    padding: 2px 8px;
+    border-radius: .375rem;
+    font-weight: 600;
+    vertical-align: middle;
+  }
+  .badge-agt { background: var(--ok-50); color: var(--ok-700); }
+  .badge-jf  { background: var(--info-50); color: var(--info-700); }
+
+  /* Speichern-Button waehrend des Absendens (static/js/app.js) */
+  .btn-saving:disabled {
+    background: #94a3b8;
+    cursor: wait;
+  }
+
+  /* Deutlichere Disabled-Optik global (dezent) */
+input:disabled, select:disabled, textarea:disabled {
+  background: #f8fafc;       /* slate-50 */
+  color: #94a3b8;            /* slate-400 */
+  border-color: #e5e7eb;     /* gray-200 */
+  cursor: not-allowed;
+  opacity: 1;                /* nicht verblassen */
+}
+
+/* Speziell für AGT-Minuten bei Nicht-AGT deutlicher abdunkeln */
+td.agt-off {
+  background: #f1f5f9;       /* slate-100 */
+}
+td.agt-off input {
+  background: #e2e8f0 !important; /* slate-200 */
+  color: #64748b !important;       /* slate-500 */
+  border-color: #cbd5e1 !important;/* slate-300 */
+}

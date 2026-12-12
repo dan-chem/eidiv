@@ -220,6 +220,9 @@ class DienstAdminTests(TestCase):
             data[f"{prefix}-INITIAL_FORMS"] = "0"
         return data
 
+    def test_hinzufuegen_seite_im_admin_oeffnet(self):
+        self.assertEqual(self.client.get(reverse("admin:dienst_dienst_add")).status_code, 200)
+
     def test_neuanlage_im_admin_vergibt_nummer(self):
         data = {
             "titel": "Admin-Dienst",
@@ -300,3 +303,46 @@ class DienstNeuPdfFehlerTests(TestCase):
             response = self._post()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
+
+
+class JugenddienstTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="user", password="secret")
+        self.client.force_login(self.user)
+        self.aktiv = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN), titel="Atemschutzübung")
+        self.jugend = neuer_dienst(datetime(2026, 3, 2, 18, 0, tzinfo=BERLIN), titel="Knotenkunde", jugenddienst=True)
+
+    def test_liste_filtert_nach_art(self):
+        url = reverse("dienst_liste")
+        r = self.client.get(url, {"art": "jugend"})
+        self.assertContains(r, "Knotenkunde")
+        self.assertNotContains(r, "Atemschutzübung")
+        r = self.client.get(url, {"art": "aktive"})
+        self.assertContains(r, "Atemschutzübung")
+        self.assertNotContains(r, "Knotenkunde")
+        r = self.client.get(url, {"art": "unsinn"})
+        self.assertContains(r, "Atemschutzübung")
+        self.assertContains(r, "Knotenkunde")
+
+    def test_detail_zeigt_jugenddienst(self):
+        r = self.client.get(reverse("dienst_detail", args=[self.jugend.pk]))
+        self.assertContains(r, "Jugenddienst")
+
+    def test_formular_speichert_jugenddienst(self):
+        data = {
+            "titel": "Jugend-Übung", "jugenddienst": "on",
+            "start_dt_0": "2026-04-01", "start_dt_1": "18:00",
+            "ende_dt_0": "2026-04-01", "ende_dt_1": "20:00",
+            "beschreibung": "",
+        }
+        for prefix in ("fv", "ab", "an", "tn"):
+            data[f"{prefix}-TOTAL_FORMS"] = "0"
+            data[f"{prefix}-INITIAL_FORMS"] = "0"
+        with mock.patch("dienst.views.render_html_to_pdf_bytes", return_value=b"%PDF-test"):
+            self.client.post(reverse("dienst_neu"), data)
+        self.assertTrue(Dienst.objects.get(titel="Jugend-Übung").jugenddienst)
+
+    def test_formular_zeigt_teilnehmerzaehler(self):
+        r = self.client.get(reverse("dienst_neu"))
+        self.assertContains(r, "data-teilnehmer-zaehler")
+        self.assertContains(r, 'name="jugenddienst"')

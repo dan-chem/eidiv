@@ -1,4 +1,5 @@
 # dienst/models.py
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q, Sum
@@ -13,8 +14,10 @@ class Dienst(models.Model):
     storniert = models.BooleanField(default=False, editable=False)
     storniert_am = models.DateTimeField(null=True, blank=True, editable=False)
     titel = models.CharField(max_length=160)
-    start_dt = models.DateTimeField()
-    ende_dt = models.DateTimeField()
+    # Jugendfeuerwehr-Dienst, für getrennte Auswertung
+    jugenddienst = models.BooleanField(default=False, verbose_name="Jugenddienst")
+    start_dt = models.DateTimeField(verbose_name="Beginn")
+    ende_dt = models.DateTimeField(verbose_name="Ende")
     beschreibung = models.TextField(blank=True)
 
     fahrzeuge = models.ManyToManyField(Fahrzeug, through="DienstFahrzeug", blank=True)
@@ -22,6 +25,13 @@ class Dienst(models.Model):
     abrollbehaelter = models.ManyToManyField(Abrollbehaelter, through="DienstAbrollbehaelter", blank=True)
     anhaenger = models.ManyToManyField(Anhaenger, through="DienstAnhaenger", blank=True)
     teilnahmen = models.ManyToManyField(Mitglied, through="DienstTeilnahme", related_name="dienst_teilnahmen", blank=True)
+
+    # Nur im Admin sichtbar; bei Diensten vor Einfuehrung der Felder leer
+    created_at = models.DateTimeField(auto_now_add=True, null=True, verbose_name="Angelegt am")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        editable=False, related_name="+", verbose_name="Angelegt von",
+    )
 
     objects = BerichtQuerySet.as_manager()
 
@@ -39,6 +49,8 @@ class Dienst(models.Model):
 
     @property
     def nummer_formatiert(self):
+        if self.seq is None or self.year is None:
+            return "—"  # noch nicht vergeben (z. B. Admin-Formular "Hinzufügen")
         return f"{self.seq:03d}/{self.year}"
 
     def clean(self):

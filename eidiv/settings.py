@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 # Projektbasis und .env
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -22,11 +23,18 @@ load_dotenv(BASE_DIR / ".env")
 def split_csv(name: str, default: str = "") -> list[str]:
     return [x.strip() for x in os.environ.get(name, default).split(",") if x.strip()]
 
-# Sicherheit
-SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-...")  # TODO: in .env pflegen
+# Debug: standardmaessig aus. Fuer die lokale Entwicklung DEBUG=1 in .env setzen.
+DEBUG = os.environ.get("DEBUG", "0") == "1"
 
-# Debug
-DEBUG = os.environ.get("DEBUG", "1") == "1"
+# Sicherheit: ohne SECRET_KEY startet der Produktivbetrieb nicht, statt
+# stillschweigend einen bekannten Schluessel zu verwenden.
+SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "SECRET_KEY fehlt. Bitte in .env setzen (oder fuer die lokale Entwicklung DEBUG=1)."
+        )
+    SECRET_KEY = "django-insecure-nur-fuer-lokale-entwicklung"
 
 # Hosts
 ALLOWED_HOSTS = (
@@ -84,13 +92,14 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",  # <-- neu
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.ContentSecurityPolicyMiddleware",
 ]
 
 ROOT_URLCONF = 'eidiv.urls'

@@ -10,8 +10,8 @@ from .models import (
 )
 
 class EinsatzForm(forms.ModelForm):
-    start_dt = split_datetime_local_field()
-    ende_dt = split_datetime_local_field()
+    start_dt = split_datetime_local_field("Beginn")
+    ende_dt = split_datetime_local_field("Ende")
     stichwort_kategorie = forms.ChoiceField(
         label="Einsatzkategorie",
         required=False,
@@ -95,6 +95,14 @@ class EinsatzPersonForm(forms.ModelForm):
             "kostenbefreit": forms.CheckboxInput(attrs={"class": "mt-1"}),
             "begruendung": forms.TextInput(attrs={"class": "mt-1 w-full border rounded px-3 py-2"}),
         }
+
+    def hat_angaben(self) -> bool:
+        """Die Personenangaben sind optional; gespeichert wird nur, wenn etwas eingetragen ist."""
+        cd = self.cleaned_data
+        return bool(cd.get("kostenbefreit")) or any(
+            (cd.get(f) or "").strip()
+            for f in ("name_vorname", "strasse_hausnr", "plz_ort", "telefon", "kfz_kennz", "begruendung")
+        )
 
 LoeschwasserFormSet = inlineformset_factory(
     parent_model=Einsatz,

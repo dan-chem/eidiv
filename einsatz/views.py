@@ -73,12 +73,14 @@ def einsatz_neu(request):
         if forms_valid:
             with transaction.atomic():
                 e = form.save(commit=False)
+                e.created_by = request.user
                 assign_running_number(e)
                 e.full_clean(); e.save(); form.save_m2m()
 
-                person = person_form.save(commit=False)
-                person.einsatz = e
-                person.full_clean(); person.save()
+                if person_form.hat_angaben():
+                    person = person_form.save(commit=False)
+                    person.einsatz = e
+                    person.full_clean(); person.save()
 
                 lw_fs.instance = e; lw_fs.save()
                 em_fs.instance = e; em_fs.save()

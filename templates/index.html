@@ -51,14 +51,57 @@
   <!-- Kennzahlen -->
   <section class="bg-white p-4 rounded shadow">
     <h2 class="font-semibold mb-3">Übersicht {{ overview_year }}</h2>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <div class="rounded border bg-white p-3">
-        <div class="text-sm text-slate-600">Einsätze</div>
-        <div class="text-2xl font-semibold text-slate-800">{{ einsatz_count }}</div>
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <div class="grid grid-cols-2 gap-4 content-start lg:col-span-2">
+        <div class="stat-tile">
+          <div class="stat-label">Einsätze</div>
+          <div class="stat-value text-2xl">{{ einsatz_count }}</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Dienste</div>
+          <div class="stat-value text-2xl">{{ dienst_count }}</div>
+          {% if statistik.jugenddienst_count %}<div class="mt-1 text-xs text-slate-500">davon {{ statistik.jugenddienst_count }} Jugenddienst{{ statistik.jugenddienst_count|pluralize:"e" }}</div>{% endif %}
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Helferstunden Einsätze</div>
+          <div class="stat-value text-2xl">{{ statistik.helferstunden_einsaetze|floatformat:"-1g" }}<span class="ml-1 text-base font-normal text-slate-500">h</span></div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Helferstunden Dienste</div>
+          <div class="stat-value text-2xl">{{ statistik.helferstunden_dienste|floatformat:"-1g" }}<span class="ml-1 text-base font-normal text-slate-500">h</span></div>
+          {% if statistik.helferstunden_jugend %}<div class="mt-1 text-xs text-slate-500">davon {{ statistik.helferstunden_jugend|floatformat:"-1g" }} h Jugenddienst</div>{% endif %}
+        </div>
+        <p class="col-span-2 text-xs text-slate-500">Helferstunden = Dauer × Anzahl der Personen, ohne stornierte Berichte.</p>
       </div>
-      <div class="rounded border bg-white p-3">
-        <div class="text-sm text-slate-600">Dienste</div>
-        <div class="text-2xl font-semibold text-slate-800">{{ dienst_count }}</div>
+
+      <div class="rounded-lg border border-slate-200 p-4 lg:col-span-3">
+        <h3 class="mb-3 text-sm font-medium text-slate-700">Einsätze nach Kategorie</h3>
+        {% if einsatz_count %}
+        <div class="flex flex-col items-center gap-6 sm:flex-row">
+          <svg viewBox="0 0 200 200" class="kat-diagramm h-44 w-44 shrink-0" role="img" aria-labelledby="kat-diagramm-titel">
+            <title id="kat-diagramm-titel">Einsätze {{ overview_year }} nach Kategorie</title>
+            {% for k in statistik.kategorien %}{% if k.pfad %}
+            <path d="{{ k.pfad }}" fill="{{ k.farbe }}" fill-rule="evenodd"><title>{{ k.bezeichnung }}: {{ k.anzahl }} ({{ k.prozent }} %)</title></path>
+            {% endif %}{% endfor %}
+            <text x="100" y="98" text-anchor="middle" class="fill-slate-900 text-[34px] font-semibold">{{ einsatz_count }}</text>
+            <text x="100" y="122" text-anchor="middle" class="fill-slate-500 text-[13px]">Einsätze</text>
+          </svg>
+          <table class="w-full text-sm">
+            <thead class="sr-only"><tr><th>Kategorie</th><th>Anzahl</th><th>Anteil</th></tr></thead>
+            <tbody>
+              {% for k in statistik.kategorien %}
+              <tr class="border-b border-slate-100 last:border-0 {% if not k.anzahl %}text-slate-400{% else %}text-slate-700{% endif %}">
+                <td class="py-1.5"><span class="kat-swatch" style="background-color: {{ k.farbe }}"></span>{{ k.bezeichnung }}</td>
+                <td class="py-1.5 text-right font-semibold tabular-nums">{{ k.anzahl }}</td>
+                <td class="w-16 whitespace-nowrap py-1.5 text-right tabular-nums text-slate-500">{{ k.prozent }} %</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-500">Für {{ overview_year }} sind noch keine Einsätze erfasst.</p>
+        {% endif %}
       </div>
     </div>
   </section>
@@ -144,13 +187,5 @@
 </div>
 
 <!-- Tastaturkürzel: E=Einsatz neu, D=Dienst neu -->
-<script>
-  (function(){
-    document.addEventListener('keydown', (e)=>{
-      if (e.target && ['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
-      if (e.key === 'e' || e.key === 'E') { window.location.href = "{% url 'einsatz_neu' %}"; }
-      if (e.key === 'd' || e.key === 'D') { window.location.href = "{% url 'dienst_neu' %}"; }
-    });
-  })();
-</script>
+<span id="tastenkuerzel" hidden data-einsatz-url="{% url 'einsatz_neu' %}" data-dienst-url="{% url 'dienst_neu' %}"></span>
 {% endblock %}

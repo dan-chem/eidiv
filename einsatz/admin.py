@@ -112,7 +112,7 @@ class EinsatzAdmin(admin.ModelAdmin):
         "stichwort__bezeichnung",
         "stichwort__code",
     )
-    readonly_fields = ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "dauer_stunden")
+    readonly_fields = ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "created_at", "created_by", "dauer_stunden")
     autocomplete_fields = ("stichwort", "einsatzleiter", "meldende_stelle")
 
     fieldsets = (
@@ -137,7 +137,7 @@ class EinsatzAdmin(admin.ModelAdmin):
         }),
         ("Maßnahmen/Material", {"fields": ("einsatzmassnahmen",)}),
         ("Nummer/Meta", {
-            "fields": ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "dauer_stunden"),
+            "fields": ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "created_at", "created_by", "dauer_stunden"),
             "classes": ("collapse",),
         }),
     )
@@ -225,6 +225,7 @@ class EinsatzAdmin(admin.ModelAdmin):
     # Nummernvergabe auch bei Neuanlage im Admin (sonst NOT NULL-Fehler bei year/seq)
     def save_model(self, request, obj, form, change):
         if not change:
+            obj.created_by = request.user
             assign_running_number(obj)
         super().save_model(request, obj, form, change)
 

@@ -60,15 +60,15 @@ def _render_html_to_pdf_bytes(html: str, base_url=None) -> bytes:
 @admin.register(Dienst)
 class DienstAdmin(admin.ModelAdmin):
     date_hierarchy = "start_dt"
-    list_display = ("nummer_formatiert", "kennung", "storniert", "titel", "start_dt", "ende_dt", "obj_actions")
+    list_display = ("nummer_formatiert", "kennung", "storniert", "titel", "jugenddienst", "start_dt", "ende_dt", "obj_actions")
     search_fields = ("titel", "kennung")
-    list_filter = ("storniert", "year")
-    readonly_fields = ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "dauer_stunden")
+    list_filter = ("storniert", "jugenddienst", "year")
+    readonly_fields = ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "created_at", "created_by", "dauer_stunden")
 
     fieldsets = (
-        ("Allgemein", {"fields": ("titel", "start_dt", "ende_dt", "beschreibung")}),
+        ("Allgemein", {"fields": ("titel", "jugenddienst", "start_dt", "ende_dt", "beschreibung")}),
         ("Nummer/Meta", {
-            "fields": ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "dauer_stunden"),
+            "fields": ("year", "seq", "nummer_formatiert", "kennung", "storniert", "storniert_am", "created_at", "created_by", "dauer_stunden"),
             "classes": ("collapse",),
         }),
     )
@@ -143,6 +143,7 @@ class DienstAdmin(admin.ModelAdmin):
     # Nummernvergabe auch bei Neuanlage im Admin (sonst NOT NULL-Fehler bei year/seq)
     def save_model(self, request, obj, form, change):
         if not change:
+            obj.created_by = request.user
             assign_running_number(obj)
         super().save_model(request, obj, form, change)
 

@@ -5,6 +5,8 @@ from .models import Mitglied
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 
+from .services.statistik import jahresstatistik
+
 @login_required
 def index(request):
     from einsatz.models import Einsatz
@@ -48,6 +50,7 @@ def index(request):
     recent_dienste = recent_dienste_qs[:5]
 
     return render(request, "index.html", {
+        "statistik": jahresstatistik(overview_year),
         "year": timezone.now().year,
         "overview_year": overview_year,
         "einsatz_count": einsatz_count,

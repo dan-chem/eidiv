@@ -42,6 +42,11 @@ APP_DIR=/home/daniel/eidiv CHECKOUT_REF=vX.Y scripts/update.sh
 Git-Tag sein (z. B. `v1.3.1`). Branches wie `master` werden abgelehnt, damit
 nur freigegebene Stände installiert werden.
 
+Datenbank und Sicherungen sind nur für den Anwendungsbenutzer lesbar
+(`db.sqlite3` mit `600`, `backups/` mit `700`); der Dienst läuft mit
+`UMask=0077`. Fehlt in `.env` ein `SECRET_KEY`, ergänzen beide Skripte einen
+zufälligen Schlüssel.
+
 Das Skript legt vor Migrationen eine Sicherung von `db.sqlite3` unter
 `$APP_DIR/backups/` an und startet anschließend den Service neu.
 
@@ -59,3 +64,18 @@ tatsächlich installierten `APP_DIR` passen. Bei einer Unit aus einer älteren
 Installation kann `install.sh` mit den korrekten Variablen erneut ausgeführt
 werden; `.env` wird dabei nicht überschrieben und eine vorhandene Datenbank
 vor Migrationen unter `$APP_DIR/backups/` gesichert.
+
+## Entwicklung
+
+Für die lokale Entwicklung eine `.env` mit `DEBUG=1` anlegen; ohne sie
+startet Django nicht (es fehlt dann der `SECRET_KEY`).
+
+Die Oberfläche nutzt Tailwind als fertig gebaute Datei `static/css/app.css`.
+Nach dem Hinzufügen neuer Tailwind-Klassen in Templates oder Formularen:
+
+```bash
+scripts/build-css.sh
+```
+
+JavaScript gehört nach `static/js/`; Inline-Skripte in Templates blockiert
+die Content-Security-Policy.

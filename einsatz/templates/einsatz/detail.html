@@ -1,19 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="space-y-4">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-xl font-semibold">Einsatz {{ obj.nummer_formatiert }} <span class="ml-1 text-sm font-normal text-slate-400">{{ obj.kennung }}</span></h1>
+  <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="flex items-center gap-4">
+      <div class="report-mark-web" aria-hidden="true">E</div>
+      <div>
+        <h1 class="text-2xl font-semibold text-slate-900">Einsatz <span class="font-mono">{{ obj.nummer_formatiert }}</span> <span class="ml-1 font-mono text-sm font-normal text-slate-400">{{ obj.kennung }}</span></h1>
+        <p class="text-sm text-slate-500">{{ obj.stichwort|default:"" }}{% if obj.start_dt %} · {{ obj.start_dt|date:"d.m.Y H:i" }} Uhr{% endif %}</p>
+      </div>
+    </div>
     <div class="flex flex-wrap gap-2">
-      <a href="{% url 'index' %}" class="px-3 py-2 border rounded">Zurück zur Startseite</a>
-      <a href="{% url 'einsatz_pdf' obj.pk %}" class="px-3 py-2 border rounded text-blue-700 border-blue-300 hover:bg-blue-50">PDF speichern</a>
+      <a href="{% url 'index' %}" class="btn btn-secondary">Zurück zur Startseite</a>
+      <a href="{% url 'einsatz_pdf' obj.pk %}" class="btn btn-primary">PDF speichern</a>
       {% if request.user.is_staff %}
-        <a href="/admin/einsatz/einsatz/{{ obj.pk }}/change/" class="px-3 py-2 border rounded">Im Admin öffnen</a>
+        <a href="{% url 'admin:einsatz_einsatz_change' obj.pk %}" class="btn btn-secondary">Im Admin öffnen</a>
       {% endif %}
     </div>
   </div>
 
-  <div class="bg-white p-4 rounded shadow">
-    {% include "einsatz/_full_details.html" %}
-  </div>
+  {% include "einsatz/_full_details.html" %}
 </div>
 {% endblock %}

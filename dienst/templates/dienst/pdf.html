@@ -7,12 +7,14 @@
   <link rel="stylesheet" href="{% if print_css_url %}{{ print_css_url }}{% else %}{% static 'css/print.css' %}{% endif %}">
 </head>
 <body>
+<div class="page-accent"></div>
+{% if obj.storniert %}<div class="storno-watermark">Storniert</div>{% endif %}
 <header class="report-header">
   <div class="report-heading">
     <div class="report-mark">D</div>
     <div>
       <div class="eyebrow">EiDiV</div>
-      <h1>Dienstliste</h1>
+      <h1>{% if obj.jugenddienst %}Jugenddienstliste{% else %}Dienstliste{% endif %}</h1>
       <div class="subtitle">{{ obj.titel }}</div>
     </div>
   </div>
@@ -28,9 +30,10 @@
   <h2>Übersicht</h2>
   <div class="grid-2">
     <div><strong>Titel:</strong> {{ obj.titel }}</div>
-    <div><strong>Dauer:</strong> {{ obj.dauer_stunden }} h</div>
+    <div><strong>Art:</strong> {% if obj.jugenddienst %}Jugenddienst{% else %}Dienst{% endif %}</div>
     <div><strong>Beginn:</strong> {{ obj.start_dt|date:"d.m.Y H:i" }}</div>
     <div><strong>Ende:</strong> {{ obj.ende_dt|date:"d.m.Y H:i" }}</div>
+    <div><strong>Dauer:</strong> {{ obj.dauer_stunden }} h</div>
   </div>
 </section>
 

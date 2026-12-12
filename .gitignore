@@ -23,3 +23,6 @@ backups/
 .vscode/
 .idea/
 .DS_Store
+
+# Tailwind-CLI (scripts/build-css.sh)
+.cache/

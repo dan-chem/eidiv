@@ -3,6 +3,7 @@ from django.db.models import Sum, Q
 
 # Create your models here.
 # einsatz/models.py
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -26,8 +27,8 @@ class Einsatz(models.Model):
     storniert_am = models.DateTimeField(null=True, blank=True, editable=False)
 
     stichwort = models.ForeignKey(Einsatzstichwort, on_delete=models.PROTECT)
-    start_dt = models.DateTimeField()
-    ende_dt = models.DateTimeField()
+    start_dt = models.DateTimeField(verbose_name="Beginn")
+    ende_dt = models.DateTimeField(verbose_name="Ende")
 
     einsatzleiter = models.ForeignKey(Mitglied, on_delete=models.SET_NULL, null=True, blank=True)
     einsatzleiter_text = models.CharField(max_length=120, blank=True)
@@ -67,7 +68,12 @@ class Einsatz(models.Model):
     einsatzmittel = models.ManyToManyField(Einsatzmittel, through="EinsatzEinsatzmittel", blank=True)
     teilnahmen = models.ManyToManyField(Mitglied, through="EinsatzTeilnahme", related_name="einsatz_teilnahmen", blank=True)
 
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Angelegt am")
+    # Nur im Admin sichtbar; bei Berichten vor Einfuehrung des Felds leer
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        editable=False, related_name="+", verbose_name="Angelegt von",
+    )
 
     objects = BerichtQuerySet.as_manager()
 
@@ -85,6 +91,8 @@ class Einsatz(models.Model):
 
     @property
     def nummer_formatiert(self):
+        if self.seq is None or self.year is None:
+            return "—"  # noch nicht vergeben (z. B. Admin-Formular "Hinzufügen")
         return f"{self.seq:03d}/{self.year}"
 
     @property
@@ -145,18 +153,14 @@ class EinsatzPerson(models.Model):
         ("verursacher", "Verursacher"),
     ]
     einsatz = models.OneToOneField(Einsatz, on_delete=models.CASCADE, related_name="person")
-    typ = models.CharField(max_length=20, choices=TYP_CHOICES)
-    name_vorname = models.CharField(max_length=120)
+    typ = models.CharField(max_length=20, choices=TYP_CHOICES, blank=True)
+    name_vorname = models.CharField(max_length=120, blank=True)
     strasse_hausnr = models.CharField(max_length=120, blank=True)
     plz_ort = models.CharField(max_length=120, blank=True)
     telefon = models.CharField(max_length=60, blank=True)
     kfz_kennz = models.CharField(max_length=30, blank=True)
     kostenbefreit = models.BooleanField(default=False)
     begruendung = models.CharField(max_length=180, blank=True)
-
-    def clean(self):
-        if self.kostenbefreit and not self.begruendung.strip():
-            raise ValidationError("Begründung ist erforderlich, wenn kostenbefreit = Ja.")
 
 class EinsatzLoeschwasser(models.Model):
     einsatz = models.ForeignKey(Einsatz, on_delete=models.CASCADE, related_name="loeschwasser")

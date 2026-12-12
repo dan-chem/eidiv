@@ -6,161 +6,35 @@
   <meta charset="utf-8">
   <title>EiDiV</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Tailwind (mit Forms-Plugin) -->
-<script>
-  tailwind = undefined;
-</script>
-<script src="https://cdn.tailwindcss.com?plugins=forms"></script>
-
-<script>
-  // kleine Theme-Erweiterung (optionale Markenfarben)
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          brand: {
-            50:  '#eff6ff',
-            100: '#dbeafe',
-            200: '#bfdbfe',
-            600: '#2563eb',
-            700: '#1d4ed8',
-          }
-        }
-      }
-    }
-  }
-</script>
-
-<style>
-  :root{
-    --brand-50:#eff6ff;
-    --brand-100:#dbeafe;
-    --brand-200:#bfdbfe;
-    --brand-600:#2563eb;
-    --brand-700:#1d4ed8;
-
-    --muted-50:#f8fafc;    /* slate-50 */
-    --muted-100:#f1f5f9;   /* slate-100 */
-    --muted-200:#e2e8f0;   /* slate-200 */
-    --muted-600:#475569;   /* slate-600 */
-    --ok-50:#dcfce7;       /* green-50 */
-    --ok-700:#166534;      /* green-700 */
-    --info-50:#e0f2fe;     /* sky-50 */
-    --info-700:#075985;    /* sky-700 */
-  }
-
-  body { background-color: var(--muted-50); }
-
-  /* Karten-Optik für Abschnitte (alle vorhandenen .bg-white.p-4.rounded.shadow) */
-  section.bg-white.p-4.rounded.shadow {
-    border-left: 4px solid var(--brand-100);
-  }
-  section.bg-white.p-4.rounded.shadow > h2 {
-    color: var(--brand-700);
-    display: flex; align-items: center; gap: .5rem;
-  }
-  section.bg-white.p-4.rounded.shadow > h2::before {
-    content: "";
-    width: .5rem; height: .5rem; border-radius: 9999px;
-    background: var(--brand-600); opacity: .15;
-    display: inline-block;
-  }
-
-  /* Tabellen: dezente Kopfzeile + Zebra */
-  table thead tr { background: var(--muted-100); }
-  table thead th { color: var(--muted-600); font-weight: 600; }
-  table tbody tr:nth-child(even) { background: #ffffff; }
-  table tbody tr:nth-child(odd) { background: #fcfcfd; }
-
-  /* Fokus auf Inputs in Markenfarbe */
-  input:focus, select:focus, textarea:focus {
-    outline: none;
-    border-color: var(--brand-600) !important;
-    box-shadow: 0 0 0 3px rgba(37,99,235,.2);
-  }
-
-  /* Einheitliches Styling für Eingaben innerhalb von Tabellen (Formset-Zeilen) */
-  table input, table select, table textarea {
-    padding: .375rem .5rem;
-    border: 1px solid #e5e7eb;
-    border-radius: .375rem;
-    background: transparent;
-  }
-  /* Vergrößere Abstand der Tabellenzellen und der Grid-Felder in Karten */
-  table th, table td { padding: .75rem .75rem; }
-  section.bg-white.p-4.rounded.shadow .grid { gap: 1.25rem; }
-
-  /* Verberge automatisch das versteckte id-Feld in Formsets (sichtbare ID-Felder stören UI) */
-  input[name$='-id'] { display: none !important; }
-
-  /* Badges */
-  .badge {
-    display: inline-block;
-    font-size: .75rem;
-    line-height: 1rem;
-    padding: 2px 8px;
-    border-radius: .375rem;
-    font-weight: 600;
-    vertical-align: middle;
-  }
-  .badge-agt { background: var(--ok-50); color: var(--ok-700); }
-  .badge-jf  { background: var(--info-50); color: var(--info-700); }
-
-  /* Buttons (optional, falls du einheitliche Klassen möchtest) */
-  .btn       { padding: .5rem .75rem; border-radius: .375rem; font-weight: 600; }
-  .btn-primary { background: var(--brand-600); color:#fff; }
-  .btn-primary:hover { background: var(--brand-700); }
-  .btn-ghost { color: var(--brand-700); }
-  .btn-saving:disabled {
-    background: #94a3b8;
-    cursor: wait;
-  }
-
-  /* Deutlichere Disabled-Optik global (dezent) */
-input:disabled, select:disabled, textarea:disabled {
-  background: #f8fafc;       /* slate-50 */
-  color: #94a3b8;            /* slate-400 */
-  border-color: #e5e7eb;     /* gray-200 */
-  cursor: not-allowed;
-  opacity: 1;                /* nicht verblassen */
-}
-
-/* Speziell für AGT-Minuten bei Nicht-AGT deutlicher abdunkeln */
-td.agt-off {
-  background: #f1f5f9;       /* slate-100 */
-}
-td.agt-off input {
-  background: #e2e8f0 !important; /* slate-200 */
-  color: #64748b !important;       /* slate-500 */
-  border-color: #cbd5e1 !important;/* slate-300 */
-}
-
-</style>
-  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'vendor/htmx-1.9.12.min.js' %}"></script>
 </head>
-<body class="bg-gray-50 text-gray-900">
-  <nav class="bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b">
-  <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+<body class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+  <div class="h-1 bg-red-700" aria-hidden="true"></div>
+  <nav class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/75">
+  <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
     <a href="{% url 'index' %}" class="flex items-center gap-2">
       <picture class="block">
         <source srcset="{% static 'brand/logo.svg' %}" type="image/svg+xml">
-        <img src="{% static 'brand/logo.png' %}" alt="EiDiV" class="h-7 w-7 rounded">
+        <img src="{% static 'brand/logo.png' %}" alt="EiDiV" class="h-8 w-8 rounded">
       </picture>
-      <span class="font-semibold text-slate-800">EiDiV</span>
+      <span class="font-semibold tracking-tight text-slate-800">EiDiV</span>
       {% if GIT_TAG %}
-        <span class="text-xs text-slate-500 ml-2">{{ GIT_TAG }}</span>
+        <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">{{ GIT_TAG }}</span>
       {% endif %}
     </a>
-    <div class="flex items-center gap-4 text-sm">
-      <a href="{% url 'einsatz_liste' %}" class="text-slate-700 hover:text-brand-700">Einsätze</a>
-      <a href="{% url 'dienst_liste' %}" class="text-slate-700 hover:text-brand-700">Dienste</a>
-      {% if request.user.is_staff %}<a href="{% url 'admin:index' %}" class="text-slate-700 hover:text-brand-700">Admin</a>{% endif %}
-      <form method="post" action="{% url 'logout' %}" class="inline"> {% csrf_token %} <button type="submit" class="text-slate-700 hover:text-brand-700">Logout</button> </form>
+    <div class="flex items-center gap-1 text-sm">
+      <a href="{% url 'einsatz_liste' %}" class="nav-link {% if '/einsatz/' in request.path %}nav-link-active{% endif %}">Einsätze</a>
+      <a href="{% url 'dienst_liste' %}" class="nav-link {% if '/dienst/' in request.path %}nav-link-active{% endif %}">Dienste</a>
+      {% if request.user.is_staff %}<a href="{% url 'admin:index' %}" class="nav-link">Admin</a>{% endif %}
+      <span class="mx-2 hidden h-5 w-px bg-slate-200 sm:block" aria-hidden="true"></span>
+      {% if request.user.is_authenticated %}<span class="hidden text-slate-500 sm:inline">{{ request.user.get_username }}</span>{% endif %}
+      <form method="post" action="{% url 'logout' %}" class="inline"> {% csrf_token %} <button type="submit" class="nav-link">Logout</button> </form>
     </div>
   </div>
 </nav>
 
-  <main class="max-w-5xl mx-auto p-4">
+  <main class="mx-auto w-full max-w-5xl flex-1 p-4 sm:py-6">
     {% if messages %}
       <div class="mb-4 space-y-2">
         {% for message in messages %}
@@ -171,114 +45,13 @@ td.agt-off input {
     {% block content %}{% endblock %}
   </main>
 
+  <footer class="border-t border-slate-200 bg-white/60">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-500">
+      <span>EiDiV · Einsatz- und Dienstlistenverwaltung</span>
+      {% if GIT_TAG %}<span>Version {{ GIT_TAG }}</span>{% endif %}
+    </div>
+  </footer>
 
-
-
-  <!-- Kleiner Helfer: Formset TOTAL_FORMS erhöhen nach HTMX-Add -->
-  <script>
-    document.body.addEventListener('htmx:afterOnLoad', function (evt) {
-      const btn = evt.detail.requestConfig ? evt.detail.requestConfig.elt : null;
-      if (!btn) return;
-      const prefix = btn.dataset.formsetPrefix;
-      if (!prefix) return;
-      const total = document.querySelector(`input[name="${prefix}-TOTAL_FORMS"]`);
-      if (total) total.value = String(parseInt(total.value || "0") + 1);
-      updateExclusiveSelectOptions();
-    });
-  </script>
-  <!-- Entfernen / Löschen einer hinzugefügten Zeile: markiert vorhandene Löschbox oder fügt ein verstecktes DELETE-Feld hinzu und versteckt die Zeile -->
-  <script>
-    document.body.addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-action="remove-form-row"]');
-      if (!btn) return;
-      e.preventDefault();
-      const formPrefix = btn.dataset.formPrefix; // z.B. vf-3
-      if (!formPrefix) return;
-      // Name der DELETE-Checkbox für dieses Formular
-      const deleteName = `${formPrefix}-DELETE`;
-      // Die Zeile ist die nächste tr-Element an oder über dem Button
-      const row = btn.closest('tr');
-      if (!row) return;
-      // Suche nach existierender DELETE input/checkbox
-      let del = row.querySelector(`input[name="${deleteName}"]`);
-      if (del) {
-        // existierende Checkbox (bei gespeicherten Objekten) ankreuzen und ausblenden
-        if (del.type === 'checkbox') del.checked = true;
-        else del.value = 'on';
-        row.style.display = 'none';
-        updateExclusiveSelectOptions();
-        return;
-      }
-      // Für neue, noch nicht gespeicherte Formulare: fügen wir ein verstecktes DELETE-Feld hinzu (Wert 'on')
-      del = document.createElement('input');
-      del.type = 'hidden';
-      del.name = deleteName;
-      del.value = 'on';
-      row.appendChild(del);
-      row.style.display = 'none';
-      updateExclusiveSelectOptions();
-    });
-  </script>
-  <script>
-    function updateExclusiveSelectOptions() {
-      const selects = document.querySelectorAll('select[data-exclusive-select]');
-      const groups = {};
-      selects.forEach(function (select) {
-        const row = select.closest('tr');
-        if (row && row.style.display === 'none') return;
-        const group = select.dataset.exclusiveSelect;
-        groups[group] = groups[group] || [];
-        groups[group].push(select);
-      });
-      Object.values(groups).forEach(function (groupSelects) {
-        const selectedValues = new Set(
-          groupSelects.map(function (select) { return select.value; }).filter(Boolean)
-        );
-        groupSelects.forEach(function (select) {
-          Array.from(select.options).forEach(function (option) {
-            const selectedElsewhere = option.value && option.value !== select.value && selectedValues.has(option.value);
-            option.hidden = Boolean(selectedElsewhere);
-            option.disabled = Boolean(selectedElsewhere);
-          });
-        });
-      });
-    }
-    document.addEventListener('change', function (event) {
-      if (event.target.matches('select[data-exclusive-select]')) {
-        updateExclusiveSelectOptions();
-      }
-    });
-    document.body.addEventListener('htmx:afterSwap', updateExclusiveSelectOptions);
-    updateExclusiveSelectOptions();
-  </script>
-  <script>
-    const guardedForms = document.querySelectorAll('form[data-disable-on-submit]');
-    guardedForms.forEach(function (form) {
-      form.addEventListener('submit', function (event) {
-        if (form.dataset.submitting === 'true') {
-          event.preventDefault();
-          return;
-        }
-        form.dataset.submitting = 'true';
-        const button = form.querySelector('button[type="submit"][data-saving-button]');
-        if (!button) return;
-        button.disabled = true;
-        button.classList.add('btn-saving');
-        button.querySelector('[data-label-default]')?.classList.add('hidden');
-        button.querySelector('[data-label-saving]')?.classList.remove('hidden');
-      });
-    });
-    window.addEventListener('pageshow', function () {
-      guardedForms.forEach(function (form) {
-        form.dataset.submitting = 'false';
-        const button = form.querySelector('button[type="submit"][data-saving-button]');
-        if (!button) return;
-        button.disabled = false;
-        button.classList.remove('btn-saving');
-        button.querySelector('[data-label-default]')?.classList.remove('hidden');
-        button.querySelector('[data-label-saving]')?.classList.add('hidden');
-      });
-    });
-  </script>
+  <script src="{% static 'js/app.js' %}"></script>
 </body>
 </html>

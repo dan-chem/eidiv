@@ -110,3 +110,41 @@ class EinsatzstichwortAdmin(admin.ModelAdmin):
 class MailEmpfaengerAdmin(admin.ModelAdmin):
     list_display = ("email", "aktiv")
     search_fields = ("email",)
+
+
+# ---------- Benutzer: Aktiv-Status sichtbar und per Sammelaktion aenderbar ----------
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+
+User = get_user_model()
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class BenutzerAdmin(BaseUserAdmin):
+    """
+    Inaktive Benutzer koennen sich nicht anmelden; bestehende Sitzungen enden beim
+    naechsten Seitenaufruf. Das eigene Konto kann nicht deaktiviert werden.
+    """
+    list_display = ("username", "first_name", "last_name", "is_active", "is_staff", "last_login")
+    list_filter = ("is_active", "is_staff", "is_superuser", "groups")
+    actions = ["benutzer_deaktivieren", "benutzer_aktivieren"]
+
+    @admin.action(description="Ausgewählte Benutzer deaktivieren", permissions=["change"])
+    def benutzer_deaktivieren(self, request, queryset):
+        if queryset.filter(pk=request.user.pk).exists():
+            messages.warning(request, "Das eigene Konto wurde übersprungen und bleibt aktiv.")
+        anzahl = queryset.exclude(pk=request.user.pk).filter(is_active=True).update(is_active=False)
+        messages.success(request, f"{anzahl} Benutzer deaktiviert.")
+
+    @admin.action(description="Ausgewählte Benutzer aktivieren", permissions=["change"])
+    def benutzer_aktivieren(self, request, queryset):
+        anzahl = queryset.filter(is_active=False).update(is_active=True)
+        messages.success(request, f"{anzahl} Benutzer aktiviert.")
+
+    def save_model(self, request, obj, form, change):
+        if change and obj.pk == request.user.pk and not obj.is_active:
+            obj.is_active = True
+            messages.warning(request, "Das eigene Konto kann nicht deaktiviert werden und bleibt aktiv.")
+        super().save_model(request, obj, form, change)

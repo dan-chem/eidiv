@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="{% if print_css_url %}{{ print_css_url }}{% else %}{% static 'css/print.css' %}{% endif %}">
 </head>
 <body>
+<div class="page-accent"></div>
+{% if obj.storniert %}<div class="storno-watermark">Storniert</div>{% endif %}
 <header class="report-header">
   <div class="report-heading">
     <div class="report-mark">E</div>
@@ -49,8 +51,8 @@
   <h2>Angaben zur Person</h2>
   {% if obj.person %}
     <div class="grid-2">
-      <div><strong>Typ:</strong> {{ obj.person.get_typ_display }}</div>
-      <div><strong>Name:</strong> {{ obj.person.name_vorname }}</div>
+      <div><strong>Typ:</strong> {{ obj.person.get_typ_display|default:"—" }}</div>
+      <div><strong>Name:</strong> {{ obj.person.name_vorname|default:"—" }}</div>
       <div><strong>Straße:</strong> {{ obj.person.strasse_hausnr|default:"—" }}</div>
       <div><strong>PLZ/Ort:</strong> {{ obj.person.plz_ort|default:"—" }}</div>
       <div><strong>Telefon:</strong> {{ obj.person.telefon|default:"—" }}</div>

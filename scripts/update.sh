@@ -39,8 +39,46 @@ checkout_tag() {
   run_as_app git -C "$repo" -c advice.detachedHead=false checkout --detach "refs/tags/$tag"
 }
 
+# SECRET_KEY ergaenzen, falls er in .env fehlt oder leer ist. Ohne ihn startet
+# Django mit DEBUG=0 nicht (siehe eidiv/settings.py).
+ensure_secret_key() {
+  local env_file="$1" python="$2" key
+  if ! run_as_app grep -Eq '^SECRET_KEY=["'"'"']?[^"'"'"'[:space:]]' "$env_file"; then
+    key="$(run_as_app "$python" -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())')"
+    printf '\nSECRET_KEY="%s"\n' "$key" | sudo -u "$APP_USER" tee -a "$env_file" >/dev/null
+    echo "Zufaelliger SECRET_KEY wurde in $env_file ergaenzt."
+  fi
+}
+
+# Datenbank und Sicherungen enthalten Personendaten: nur fuer den Anwendungsbenutzer lesbar.
+secure_runtime_files() {
+  local f
+  run_as_app mkdir -p "$BACKUP_DIR"
+  run_as_app chmod 700 "$BACKUP_DIR"
+  run_as_app find "$BACKUP_DIR" -type f -exec chmod 600 {} +
+  for f in "$APP_DIR/db.sqlite3" "$APP_DIR/db.sqlite3-journal" "$APP_DIR/db.sqlite3-wal" "$APP_DIR/db.sqlite3-shm"; do
+    if [ -e "$f" ]; then
+      run_as_app chmod 600 "$f"
+    fi
+  done
+}
+
+# Bestehende Installationen: UMask=0077 per Drop-in nachruesten, damit vom Dienst
+# neu angelegte Dateien (z. B. SQLite-Journal) nicht fuer andere lesbar sind.
+ensure_service_umask() {
+  local dropin_dir="/etc/systemd/system/$SERVICE_NAME.service.d"
+  if [ "$(systemctl show -p UMask --value "$SERVICE_NAME")" != "0077" ]; then
+    sudo install -d -m 755 "$dropin_dir"
+    printf '[Service]\nUMask=0077\n' | sudo tee "$dropin_dir/10-umask.conf" >/dev/null
+    sudo systemctl daemon-reload
+    echo "UMask=0077 fuer $SERVICE_NAME ergaenzt ($dropin_dir/10-umask.conf)."
+  fi
+}
+
 run_as_app test -r "$APP_DIR/.env" || die "$APP_USER kann $APP_DIR/.env nicht lesen."
-run_as_app mkdir -p "$BACKUP_DIR"
+run_as_app chmod 600 "$APP_DIR/.env"
+ensure_secret_key "$APP_DIR/.env" "$PY"
+secure_runtime_files
 
 echo "[1/6] Git: fetch & checkout"
 CURRENT_REF="$(git -C "$APP_DIR" rev-parse HEAD)"
@@ -60,12 +98,15 @@ if [ -f "$APP_DIR/db.sqlite3" ]; then
     run_as_app cp "$APP_DIR/db.sqlite3" "$BACKUP_DIR/db-$TS.sqlite3"
   fi
 fi
+secure_runtime_files
 
 echo "[4/6] Django migrate/collectstatic"
 run_as_app "$PY" "$APP_DIR/manage.py" migrate --noinput
 run_as_app "$PY" "$APP_DIR/manage.py" collectstatic --noinput
 
 echo "[5/6] Service neu starten"
+secure_runtime_files
+ensure_service_umask
 sudo systemctl restart "$SERVICE_NAME"
 sleep 2
 sudo systemctl status "$SERVICE_NAME" --no-pager || true

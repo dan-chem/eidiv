@@ -58,15 +58,16 @@ def _build_grouped_rows(forms, members):
 # ---------- Forms / Formsets ----------
 
 class DienstForm(forms.ModelForm):
-    start_dt = split_datetime_local_field()
-    ende_dt = split_datetime_local_field()
+    start_dt = split_datetime_local_field("Beginn")
+    ende_dt = split_datetime_local_field("Ende")
 
     class Meta:
         model = Dienst
-        fields = ["titel", "start_dt", "ende_dt", "beschreibung"]
+        fields = ["titel", "jugenddienst", "start_dt", "ende_dt", "beschreibung"]
         widgets = {
             "titel": forms.TextInput(attrs={"class": "mt-1 w-full border rounded px-3 py-2"}),
             "beschreibung": forms.Textarea(attrs={"class": "mt-1 w-full border rounded px-3 py-2", "rows": 4}),
+            "jugenddienst": forms.CheckboxInput(attrs={"class": "h-4 w-4 rounded border-slate-300 text-brand-600"}),
         }
 
 DienstFahrzeugFormSet = inlineformset_factory(
@@ -135,6 +136,7 @@ def dienst_neu(request):
         if form.is_valid() and fv_formset.is_valid() and ab_formset.is_valid() and an_formset.is_valid() and tn_formset.is_valid():
             with transaction.atomic():
                 d = form.save(commit=False)
+                d.created_by = request.user
                 assign_running_number(d); d.full_clean(); d.save()
 
                 fv_formset.instance = d; fv_formset.save()
@@ -252,11 +254,18 @@ def dienst_pdf(request, pk: int):
 def dienst_liste(request):
     q = request.GET.get("q", "").strip()
     year = request.GET.get("year", "").strip()
+    art = request.GET.get("art", "").strip()
     qs = Dienst.objects.nicht_storniert().order_by("-year", "-seq")
     years_qs = Dienst.objects.nicht_storniert().order_by("-year").values_list("year", flat=True).distinct()
     years = [y for y in years_qs if y is not None]
     if year.isdigit():
         qs = qs.filter(year=int(year))
+    if art == "jugend":
+        qs = qs.filter(jugenddienst=True)
+    elif art == "aktive":
+        qs = qs.filter(jugenddienst=False)
+    else:
+        art = ""
     if q:
         qs = qs.filter(Q(titel__icontains=q) | Q(kennung__icontains=q))
 
@@ -264,7 +273,7 @@ def dienst_liste(request):
     page_obj = paginator.get_page(request.GET.get("page"))
 
     return render(request, "dienst/list.html", {
-        "page_obj": page_obj, "q": q, "year": year,
+        "page_obj": page_obj, "q": q, "year": year, "art": art,
         "years": years,
     })
 

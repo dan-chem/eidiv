@@ -3,8 +3,9 @@
   size: A4;
   margin: 15mm 14mm 17mm;
 
+  /* Kennung (string-set an .document-id) auf jeder Seite, damit auch lose Blaetter zuordenbar sind */
   @bottom-left {
-    content: "EiDiV - Einsatz- und Dienstlistenverwaltung";
+    content: "EiDiV · Einsatz- und Dienstlistenverwaltung · " string(kennung);
     color: #64748b;
     font-size: 8pt;
   }
@@ -62,6 +63,16 @@ h3 {
   border-bottom: 2.5pt solid #2563eb;
 }
 
+/* Roter Akzent oben auf jeder Seite (Feuerwehr), passend zur Weboberflaeche */
+.page-accent {
+  position: fixed;
+  top: -15mm;
+  left: -14mm;
+  right: -14mm;
+  height: 2.2mm;
+  background: #b91c1c;
+}
+
 .report-heading {
   display: flex;
   align-items: center;
@@ -71,7 +82,9 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 38pt;
+  min-width: 38pt;
   height: 38pt;
   border-radius: 8pt;
   background: #2563eb;
@@ -118,6 +131,7 @@ h3 {
 
 /* Eindeutige Kennung unter der laufenden Nummer */
 .document-number .document-id {
+  string-set: kennung content();
   display: block;
   color: #64748b;
   font-size: 7pt;
@@ -200,6 +214,10 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
+tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
 .stats {
   background: #f8fafc;
 }
@@ -263,4 +281,19 @@ ul {
 
 .page-break {
   page-break-before: always;
+}
+
+/* Wasserzeichen fuer stornierte Berichte, wiederholt sich auf jeder Seite */
+.storno-watermark {
+  position: fixed;
+  top: 105mm;
+  left: 0;
+  right: 0;
+  color: rgba(185, 28, 28, 0.12);
+  font-size: 72pt;
+  font-weight: bold;
+  letter-spacing: 4pt;
+  text-align: center;
+  text-transform: uppercase;
+  transform: rotate(-30deg);
 }

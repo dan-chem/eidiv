@@ -144,6 +144,9 @@ class EinsatzNummernUndStornoTests(TestCase):
         site._registry[Einsatz].save_model(request, obj, form=None, change=False)
         return obj
 
+    def test_hinzufuegen_seite_im_admin_oeffnet(self):
+        self.assertEqual(self.client.get(reverse("admin:einsatz_einsatz_add")).status_code, 200)
+
     def test_neuanlage_im_admin_vergibt_nummer(self):
         e = self._neu_per_admin("Kreuzung")
         self.assertEqual((e.nummer_formatiert, e.kennung), ("001/2026", "E-2026-0001"))
@@ -164,3 +167,63 @@ class EinsatzNummernUndStornoTests(TestCase):
         # Im Admin bleiben stornierte sichtbar
         response = self.client.get(reverse("admin:einsatz_einsatz_changelist"))
         self.assertContains(response, "E-2026-0002")
+
+
+class EinsatzNeuTests(TestCase):
+    def setUp(self):
+        from core.models import MailEmpfaenger
+
+        self.user = get_user_model().objects.create_user(username="mannschaft", password="secret")
+        self.client.force_login(self.user)
+        self.stichwort = Einsatzstichwort.objects.create(bezeichnung="Fehlalarm BMA", kategorie=Einsatzstichwort.KAT_SONST)
+        MailEmpfaenger.objects.create(email="fuehrung@example.org")
+
+    def _post(self, **person):
+        from unittest import mock
+
+        data = {
+            "stichwort_kategorie": "sonstig",
+            "stichwort": self.stichwort.pk,
+            "start_dt_0": "2026-07-01", "start_dt_1": "10:00",
+            "ende_dt_0": "2026-07-01", "ende_dt_1": "10:30",
+            "einsatzleiter_text": "EL",
+            "landkreis": "Mühldorf am Inn",
+            "person-typ": "",
+        }
+        data.update({f"person-{k}": v for k, v in person.items()})
+        for prefix in ("lw", "em", "vf", "ab", "an", "of", "zs", "tn"):
+            data[f"{prefix}-TOTAL_FORMS"] = "0"
+            data[f"{prefix}-INITIAL_FORMS"] = "0"
+        with mock.patch("einsatz.views.render_html_to_pdf_bytes", return_value=b"%PDF-test"):
+            return self.client.post(reverse("einsatz_neu"), data)
+
+    def test_ohne_personenangaben_speicherbar(self):
+        response = self._post()
+        self.assertEqual(response.status_code, 302)
+        e = Einsatz.objects.get()
+        self.assertFalse(EinsatzPerson.objects.filter(einsatz=e).exists())
+        self.assertEqual(e.created_by, self.user)
+
+    def test_kostenbefreit_ohne_begruendung_erlaubt(self):
+        response = self._post(name_vorname="Huber, Anna", kostenbefreit="on")
+        self.assertEqual(response.status_code, 302)
+        person = EinsatzPerson.objects.get()
+        self.assertTrue(person.kostenbefreit)
+        self.assertEqual(person.begruendung, "")
+
+    def test_angelegt_von_nur_im_admin_sichtbar(self):
+        self._post()
+        e = Einsatz.objects.get()
+        # Ein anderer Nutzer sieht auf der Detailseite weder Ersteller noch Erfassungszeitpunkt
+        leser = get_user_model().objects.create_user(username="leser", password="secret")
+        self.client.force_login(leser)
+        response = self.client.get(reverse("einsatz_detail", args=[e.pk]))
+        self.assertNotContains(response, "Angelegt von")
+        self.assertNotContains(response, "Erfasst")
+        self.assertNotContains(response, "mannschaft")
+
+        admin = get_user_model().objects.create_superuser(username="admin", password="secret")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("admin:einsatz_einsatz_change", args=[e.pk]))
+        self.assertContains(response, "Angelegt von")
+        self.assertContains(response, "mannschaft")
