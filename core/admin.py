@@ -12,8 +12,19 @@ from .models import (
 @admin.register(Mitglied)
 class MitgliedAdmin(admin.ModelAdmin):
     search_fields = ("name", "vorname")
-    list_display = ("name", "vorname", "agt", "hauptamtlich", "jugendfeuerwehr")
-    list_filter = ("agt", "hauptamtlich", "jugendfeuerwehr")
+    list_display = ("name", "vorname", "aktiv", "agt", "hauptamtlich", "jugendfeuerwehr")
+    list_filter = ("aktiv", "agt", "hauptamtlich", "jugendfeuerwehr")
+    actions = ("mitglieder_deaktivieren", "mitglieder_aktivieren")
+
+    @admin.action(description="Ausgewählte Mitglieder deaktivieren (ausgeschieden)")
+    def mitglieder_deaktivieren(self, request, queryset):
+        anzahl = queryset.filter(aktiv=True).update(aktiv=False)
+        self.message_user(request, f"{anzahl} Mitglied(er) deaktiviert. Sie erscheinen nicht mehr in neuen Listen.")
+
+    @admin.action(description="Ausgewählte Mitglieder aktivieren")
+    def mitglieder_aktivieren(self, request, queryset):
+        anzahl = queryset.filter(aktiv=False).update(aktiv=True)
+        self.message_user(request, f"{anzahl} Mitglied(er) aktiviert.")
 
 @admin.register(Fahrzeug)
 class FahrzeugAdmin(admin.ModelAdmin):

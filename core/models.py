@@ -9,6 +9,11 @@ class Mitglied(models.Model):
     kommandant = models.BooleanField(default=False)
     stv_kommandant = models.BooleanField(default=False)
     jugendfeuerwehr = models.BooleanField(default=False, verbose_name="Jugendfeuerwehr")
+    aktiv = models.BooleanField(
+        default=True, verbose_name="Aktiv",
+        help_text="Ausgeschiedene Mitglieder deaktivieren: Sie erscheinen nicht mehr in neuen "
+                  "Einsatz- und Dienstlisten, bleiben in bestehenden Listen aber erhalten.",
+    )
 
     class Meta:
         ordering = ["name", "vorname"]

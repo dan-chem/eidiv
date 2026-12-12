@@ -13,7 +13,10 @@ from django.contrib.auth.decorators import login_required
 from django.forms import formset_factory
 from django.utils.html import format_html_join
 
-from core.forms import TeilnahmeAlleMitgliederBaseFormSet, TeilnahmeAlleMitgliederForm
+from core.forms import (
+    TeilnahmeAlleMitgliederBaseFormSet, TeilnahmeAlleMitgliederForm,
+    teilnahme_mitglieder, teilnahme_zeilen_aus_formset,
+)
 from core.models import Mitglied, Einsatzstichwort
 from core.services.mail import send_mail_with_pdf_to_active
 from core.utils.files import safe_filename
@@ -130,14 +133,10 @@ def einsatz_neu(request):
                     messages.warning(request, "Einsatz gespeichert, aber E-Mail-Versand fehlgeschlagen. Bitte Admin informieren.")
             return redirect(reverse("einsatz_detail", args=[e.id]))
         else:
-            # Sortiert nach Nachname, Vorname; aktive oben, JF unten
-            members_active = list(Mitglied.objects.filter(jugendfeuerwehr=False).order_by("name", "vorname"))
-            members_jf = list(Mitglied.objects.filter(jugendfeuerwehr=True).order_by("name", "vorname"))
-
-            # Formreihenfolge entspricht der Reihenfolge members_active + members_jf aus dem GET-Aufbau
-            total_active = len(members_active)
-            tn_rows_active = _build_grouped_rows(tn_formset.forms[:total_active], members_active)
-            tn_rows_jf = _build_grouped_rows(tn_formset.forms[total_active:], members_jf)
+            # Zeilen anhand der abgeschickten mitglied_id zuordnen (aktive oben, JF unten)
+            (forms_active, members_active), (forms_jf, members_jf) = teilnahme_zeilen_aus_formset(tn_formset)
+            tn_rows_active = _build_grouped_rows(forms_active, members_active)
+            tn_rows_jf = _build_grouped_rows(forms_jf, members_jf)
 
             return render(request, "einsatz/form.html", {
                 "form": form, "person_form": person_form,
@@ -160,8 +159,8 @@ def einsatz_neu(request):
         of_fs = EinsatzOrtsfeuerwehrFormSet(instance=e, prefix="of")
         zs_fs = ZusatzstelleFormSet(instance=e, prefix="zs")
 
-        members_active = list(Mitglied.objects.filter(jugendfeuerwehr=False).order_by("name", "vorname"))
-        members_jf = list(Mitglied.objects.filter(jugendfeuerwehr=True).order_by("name", "vorname"))
+        # Nur aktive Mitglieder; Einsatzabteilung oben, JF unten
+        members_active, members_jf = teilnahme_mitglieder()
         members = members_active + members_jf
         initial = [{
             "mitglied_id": m.id,

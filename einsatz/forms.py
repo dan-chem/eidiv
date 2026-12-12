@@ -2,7 +2,7 @@
 from django import forms
 from django.forms import inlineformset_factory
 from core.forms import split_datetime_local_field
-from core.models import Einsatzstichwort
+from core.models import Einsatzstichwort, Mitglied
 from .models import (
     Einsatz, EinsatzPerson, EinsatzLoeschwasser, EinsatzEinsatzmittel,
     EinsatzFahrzeug, EinsatzAbrollbehaelter, EinsatzAnhaenger, EinsatzOrtsfeuerwehr,
@@ -59,6 +59,9 @@ class EinsatzForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Nur aktive Stichworte anzeigen
         self.fields["stichwort"].queryset = Einsatzstichwort.objects.filter(aktiv=True)
+        # Ausgeschiedene Mitglieder nicht mehr als Einsatzleiter anbieten
+        if "einsatzleiter" in self.fields:
+            self.fields["einsatzleiter"].queryset = Mitglied.objects.filter(aktiv=True)
         # Kategorienauswahl füllen (mit leerer Option als Platzhalter)
         self.fields["stichwort_kategorie"].choices = [("", "---------")] + list(Einsatzstichwort.KATEGORIE_CHOICES)
         # Initiale Kategorie aus dem (vorhandenen) Stichwort ableiten

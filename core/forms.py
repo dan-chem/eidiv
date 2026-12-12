@@ -5,6 +5,40 @@ from django.forms import BaseFormSet
 from .models import Mitglied
 
 
+def teilnahme_mitglieder():
+    """Mitglieder für eine neue Teilnehmerliste: nur aktive, Einsatzabteilung vor Jugendfeuerwehr."""
+    mitglieder = list(Mitglied.objects.filter(aktiv=True).order_by("name", "vorname"))
+    return (
+        [m for m in mitglieder if not m.jugendfeuerwehr],
+        [m for m in mitglieder if m.jugendfeuerwehr],
+    )
+
+
+def teilnahme_zeilen_aus_formset(tn_formset):
+    """Ordnet nach einem Formularfehler jedem abgeschickten Formular sein Mitglied zu.
+
+    Grundlage ist die mitgeschickte mitglied_id, nicht eine neue Abfrage der Mitgliederliste:
+    Wurde inzwischen jemand deaktiviert oder angelegt, passen Formulare und Namen trotzdem.
+    Rückgabe: ((formulare_aktive, mitglieder_aktive), (formulare_jf, mitglieder_jf)).
+    """
+    ids = []
+    for form in tn_formset.forms:
+        try:
+            ids.append(int(form["mitglied_id"].value()))
+        except (TypeError, ValueError):
+            ids.append(None)
+    nach_id = Mitglied.objects.in_bulk([i for i in ids if i is not None])
+    aktive, jf = ([], []), ([], [])
+    for form, mid in zip(tn_formset.forms, ids):
+        m = nach_id.get(mid)
+        if m is None:
+            continue
+        ziel = jf if m.jugendfeuerwehr else aktive
+        ziel[0].append(form)
+        ziel[1].append(m)
+    return aktive, jf
+
+
 class CompatibleSplitDateTimeWidget(forms.SplitDateTimeWidget):
     def value_from_datadict(self, data, files, name):
         values = super().value_from_datadict(data, files, name)

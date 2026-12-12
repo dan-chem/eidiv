@@ -26,6 +26,8 @@ from core.forms import (
     TeilnahmeAlleMitgliederBaseFormSet,
     TeilnahmeAlleMitgliederForm,
     split_datetime_local_field,
+    teilnahme_mitglieder,
+    teilnahme_zeilen_aus_formset,
 )
 from core.services.mail import send_mail_with_pdf_to_active
 
@@ -184,11 +186,10 @@ def dienst_neu(request):
                     messages.warning(request, "Dienst gespeichert, aber E-Mail-Versand fehlgeschlagen. Bitte Admin informieren.")
             return redirect(reverse("dienst_detail", args=[d.id]))
         else:
-            members_active = list(Mitglied.objects.filter(jugendfeuerwehr=False).order_by("name", "vorname"))
-            members_jf = list(Mitglied.objects.filter(jugendfeuerwehr=True).order_by("name", "vorname"))
-            total_active = len(members_active)
-            tn_rows_active = _build_grouped_rows(tn_formset.forms[:total_active], members_active)
-            tn_rows_jf = _build_grouped_rows(tn_formset.forms[total_active:], members_jf)
+            # Zeilen anhand der abgeschickten mitglied_id zuordnen (aktive oben, JF unten)
+            (forms_active, members_active), (forms_jf, members_jf) = teilnahme_zeilen_aus_formset(tn_formset)
+            tn_rows_active = _build_grouped_rows(forms_active, members_active)
+            tn_rows_jf = _build_grouped_rows(forms_jf, members_jf)
             return render(request, "dienst/form.html", {
                 "form": form,
                 "fv_formset": fv_formset, "ab_formset": ab_formset, "an_formset": an_formset,
@@ -207,8 +208,8 @@ def dienst_neu(request):
             if 'erforderlich' in f.fields:
                 f.fields['erforderlich'].required = False
 
-        members_active = list(Mitglied.objects.filter(jugendfeuerwehr=False).order_by("name", "vorname"))
-        members_jf = list(Mitglied.objects.filter(jugendfeuerwehr=True).order_by("name", "vorname"))
+        # Nur aktive Mitglieder; Einsatzabteilung oben, JF unten
+        members_active, members_jf = teilnahme_mitglieder()
         members = members_active + members_jf
         initial = [{
             "mitglied_id": m.id, "selected": False, "fahrzeug_funktion": "", "agt_minuten": None

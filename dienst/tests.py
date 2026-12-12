@@ -346,3 +346,57 @@ class JugenddienstTests(TestCase):
         r = self.client.get(reverse("dienst_neu"))
         self.assertContains(r, "data-teilnehmer-zaehler")
         self.assertContains(r, 'name="jugenddienst"')
+
+
+class MitgliedAktivTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="user", password="secret")
+        self.client.force_login(self.user)
+        self.aktiv = Mitglied.objects.create(name="Aktiv", vorname="Anna")
+        self.ehemalig = Mitglied.objects.create(name="Ehemalig", vorname="Emil", aktiv=False)
+
+    def test_neues_formular_zeigt_nur_aktive_mitglieder(self):
+        for name in ("dienst_neu", "einsatz_neu"):
+            r = self.client.get(reverse(name))
+            self.assertContains(r, "Aktiv, Anna")
+            self.assertNotContains(r, "Ehemalig, Emil")
+
+    def test_bestehende_liste_behaelt_ausgeschiedene(self):
+        d = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN), titel="Alter Dienst")
+        DienstTeilnahme.objects.create(dienst=d, mitglied=self.ehemalig)
+        r = self.client.get(reverse("dienst_detail", args=[d.pk]))
+        self.assertContains(r, "Ehemalig")
+        self.assertEqual(d.teilnehmer_anzahl, 1)
+
+    def test_fehleranzeige_ordnet_zeilen_nach_mitglied_id_zu(self):
+        # Formular wurde geoeffnet, als Anna und Bernd aktiv waren; Bernd wird danach deaktiviert
+        bernd = Mitglied.objects.create(name="Bernd", vorname="Bert")
+        bernd.aktiv = False
+        bernd.save()
+        data = {
+            "titel": "",  # Pflichtfeld fehlt -> Formular wird erneut angezeigt
+            "start_dt_0": "2026-04-01", "start_dt_1": "18:00",
+            "ende_dt_0": "2026-04-01", "ende_dt_1": "20:00",
+            "tn-TOTAL_FORMS": "2", "tn-INITIAL_FORMS": "0",
+            "tn-0-mitglied_id": str(self.aktiv.pk),
+            "tn-1-mitglied_id": str(bernd.pk), "tn-1-selected": "on", "tn-1-fahrzeug_funktion": "Maschinist",
+        }
+        for prefix in ("fv", "ab", "an"):
+            data[f"{prefix}-TOTAL_FORMS"] = "0"
+            data[f"{prefix}-INITIAL_FORMS"] = "0"
+        r = self.client.post(reverse("dienst_neu"), data)
+        self.assertEqual(r.status_code, 400)
+        zeilen = {row["m"].pk: row["form"] for row in r.context["tn_rows_active"]}
+        self.assertEqual(set(zeilen), {self.aktiv.pk, bernd.pk})
+        self.assertEqual(zeilen[bernd.pk]["fahrzeug_funktion"].value(), "Maschinist")
+        self.assertFalse(zeilen[self.aktiv.pk]["selected"].value())
+
+    def test_admin_aktion_deaktiviert(self):
+        admin = get_user_model().objects.create_superuser(username="chef", password="x", email="chef@example.org")
+        self.client.force_login(admin)
+        r = self.client.post(reverse("admin:core_mitglied_changelist"), {
+            "action": "mitglieder_deaktivieren", "_selected_action": [self.aktiv.pk],
+        }, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.aktiv.refresh_from_db()
+        self.assertFalse(self.aktiv.aktiv)
