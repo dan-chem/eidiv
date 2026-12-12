@@ -1,6 +1,7 @@
 Django==5.2.6
 gunicorn==23.0.0
 WeasyPrint==62.3
+pydyf<0.11  # WeasyPrint 62.x ruft pydyf.Stream.transform auf, ab pydyf 0.11 heisst die Methode set_matrix
 whitenoise==6.7.0
 python-dotenv==1.0.1
 # optional:
