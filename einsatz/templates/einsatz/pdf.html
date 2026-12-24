@@ -1,10 +1,8 @@
-{% load static %}
 <!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <title>Einsatz {{ obj.nummer_formatiert }}</title>
-  <link rel="stylesheet" href="{% if print_css_url %}{{ print_css_url }}{% else %}{% static 'css/print.css' %}{% endif %}">
 </head>
 <body>
 <div class="page-accent"></div>
@@ -67,6 +65,7 @@
   {% endif %}
 </section>
 
+{% if obj.zeigt_brand %}
 <section>
   <h2>Angaben zum Brand</h2>
   <div class="grid-2">
@@ -87,7 +86,9 @@
     </tbody>
   </table>
 </section>
+{% endif %}
 
+{% if obj.zeigt_thl %}
 <section>
   <h2>Angaben zur technischen Hilfeleistung</h2>
   <div class="grid-2">
@@ -98,6 +99,7 @@
     <div><strong>Sonstige:</strong> {{ obj.sonstige|default:"—" }}</div>
   </div>
 </section>
+{% endif %}
 
 <section>
   <h2>Fahrzeuge / Abrollbehälter / Anhänger / Ortsfeuerwehren</h2>
@@ -166,9 +168,9 @@
     </thead>
     <tbody>
       {% for t in obj.einsatzteilnahme_set.all %}
-        {% if not t.mitglied.jugendfeuerwehr %}
+        {% if not t.jugendfeuerwehr %}
           <tr>
-            <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.mitglied.agt %} <span class="badge badge-agt">AGT</span>{% endif %}</td>
+            <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.agt %} <span class="badge badge-agt">AGT</span>{% endif %}</td>
             <td>{{ t.fahrzeug_funktion|default:"—" }}</td>
             <td style="text-align:right;">{{ t.agt_minuten|default:"—" }}</td>
           </tr>
@@ -189,9 +191,9 @@
     </thead>
     <tbody>
       {% for t in obj.einsatzteilnahme_set.all %}
-        {% if t.mitglied.jugendfeuerwehr %}
+        {% if t.jugendfeuerwehr %}
           <tr>
-            <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.mitglied.agt %} <span class="badge badge-agt">AGT</span>{% endif %}</td>
+            <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.agt %} <span class="badge badge-agt">AGT</span>{% endif %}</td>
             <td>{{ t.fahrzeug_funktion|default:"—" }}</td>
             <td style="text-align:right;">{{ t.agt_minuten|default:"—" }}</td>
           </tr>

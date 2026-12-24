@@ -15,7 +15,6 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
-from django.templatetags.static import static
 from weasyprint import HTML, CSS
 from django.contrib.staticfiles import finders
 from django.http import HttpResponse
@@ -25,11 +24,12 @@ from core.models import Mitglied                     # neu
 from core.forms import (
     TeilnahmeAlleMitgliederBaseFormSet,
     TeilnahmeAlleMitgliederForm,
+    formset_hinweise,
     split_datetime_local_field,
     teilnahme_mitglieder,
     teilnahme_zeilen_aus_formset,
 )
-from core.services.mail import send_mail_with_pdf_to_active
+from core.services.mail import KEINE_EMPFAENGER_HINWEIS, send_mail_with_pdf_to_active
 
 from .services import assign_running_number, render_html_to_pdf_bytes
 
@@ -166,15 +166,14 @@ def dienst_neu(request):
             # PDF und Mail nach dem Speichern: Fehler fuehren nur zu einem Warnhinweis,
             # damit der Nutzer nicht erneut speichert und ein Duplikat entsteht.
             try:
-                css_url = request.build_absolute_uri(static('css/print.css'))
-                html = render_to_string("dienst/pdf.html", {"obj": d, "print_css_url": css_url})
+                html = render_to_string("dienst/pdf.html", {"obj": d})
                 pdf_bytes = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
             except Exception:
                 logger.exception("PDF-Erzeugung Dienst %s fehlgeschlagen", d.kennung)
                 messages.warning(request, "Dienst gespeichert, aber das PDF konnte nicht erzeugt werden. Es wurde keine E-Mail versendet. Bitte Admin informieren.")
             else:
                 try:
-                    send_mail_with_pdf_to_active(
+                    gesendet = send_mail_with_pdf_to_active(
                         subject="Neue Dienstliste eingegangen",
                         body_text="Automatische Nachricht: Eine neue Dienstliste wurde erfasst.",
                         pdf_bytes=pdf_bytes,
@@ -184,6 +183,9 @@ def dienst_neu(request):
                 except Exception:
                     logger.exception("Mailversand Dienst %s fehlgeschlagen", d.kennung)
                     messages.warning(request, "Dienst gespeichert, aber E-Mail-Versand fehlgeschlagen. Bitte Admin informieren.")
+                else:
+                    if not gesendet:
+                        messages.warning(request, KEINE_EMPFAENGER_HINWEIS.format(bericht="Dienst"))
             return redirect(reverse("dienst_detail", args=[d.id]))
         else:
             # Zeilen anhand der abgeschickten mitglied_id zuordnen (aktive oben, JF unten)
@@ -196,6 +198,9 @@ def dienst_neu(request):
                 "tn_formset": tn_formset,
                 "tn_rows_active": tn_rows_active,
                 "tn_rows_jf": tn_rows_jf,
+                "tabellen_hinweise": formset_hinweise(
+                    ("Fahrzeuge", fv_formset), ("Anhänger", an_formset), ("Abrollbehälter", ab_formset),
+                ),
             }, status=400)
     else:
         d = Dienst()
@@ -259,7 +264,7 @@ def dienst_liste(request):
     qs = Dienst.objects.nicht_storniert().order_by("-year", "-seq")
     years_qs = Dienst.objects.nicht_storniert().order_by("-year").values_list("year", flat=True).distinct()
     years = [y for y in years_qs if y is not None]
-    if year.isdigit():
+    if year.isdecimal():
         qs = qs.filter(year=int(year))
     if art == "jugend":
         qs = qs.filter(jugenddienst=True)

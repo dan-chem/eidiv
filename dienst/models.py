@@ -3,7 +3,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q, Sum
-from core.models import Mitglied, Fahrzeug, Abrollbehaelter, Anhaenger, BerichtQuerySet
+from core.models import Mitglied, Fahrzeug, Abrollbehaelter, Anhaenger, BerichtQuerySet, TeilnahmeStatus
 from core.services.nummern import pruefe_jahr_unveraendert
 
 class Dienst(models.Model):
@@ -64,7 +64,7 @@ class Dienst(models.Model):
 
     @property
     def teilnehmer_hauptamtlich(self):
-        return self.dienstteilnahme_set.filter(mitglied__hauptamtlich=True).count()
+        return self.dienstteilnahme_set.filter(hauptamtlich=True).count()
 
     @property
     def teilnehmer_ehrenamtlich(self):
@@ -119,7 +119,7 @@ class DienstAnhaenger(models.Model):
     class Meta:
         unique_together = [("dienst", "anhaenger")]
 
-class DienstTeilnahme(models.Model):
+class DienstTeilnahme(TeilnahmeStatus):
     dienst = models.ForeignKey(Dienst, on_delete=models.CASCADE)
     mitglied = models.ForeignKey(Mitglied, on_delete=models.PROTECT)
     fahrzeug_funktion = models.CharField(max_length=80, blank=True)
@@ -128,9 +128,3 @@ class DienstTeilnahme(models.Model):
     class Meta:
         unique_together = [("dienst", "mitglied")]
         ordering = ["mitglied__name", "mitglied__vorname"]
-
-    def clean(self):
-        if self.agt_minuten is not None and self.agt_minuten < 0:
-            raise ValidationError("AGT-Minuten dürfen nicht negativ sein.")
-        if self.agt_minuten is not None and not self.mitglied.agt:
-            raise ValidationError("AGT-Minuten nur für AGT-Mitglieder erlaubt.")

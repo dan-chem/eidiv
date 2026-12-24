@@ -11,6 +11,7 @@
     <ul class="mt-1 list-disc pl-5">
       {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
       {% for field in form %}{% for err in field.errors %}<li>{{ field.label }}: {{ err }}</li>{% endfor %}{% endfor %}
+      {% for hinweis in tabellen_hinweise %}<li>{{ hinweis }}</li>{% endfor %}
       <li class="list-none -ml-5 mt-1 text-red-700/80">Weitere Hinweise stehen gegebenenfalls direkt bei den Tabellen.</li>
     </ul>
   </div>
@@ -60,19 +61,7 @@
       </thead>
       <tbody id="fv_tbody">
         {% for f in fv_formset %}
-        <tr class="border-b">
-          <td class="py-1">{{ f.fahrzeug }}</td>
-          <td class="py-1">{{ f.kilometer }}</td>
-          <!-- Std. entfernt für Neuanlage -->
-          <td class="py-1">
-            {% if f.instance.pk %}
-              {{ f.DELETE }} löschen
-            {% else %}
-              <button type="button" class="text-sm text-red-600" data-action="remove-form-row" data-form-prefix="{{ f.prefix }}">Löschen</button>
-            {% endif %}
-            {{ f.id }}
-          </td>
-        </tr>
+          {% include "dienst/_fahrzeug_row.html" with form=f %}
         {% empty %}
         {% endfor %}
       </tbody>
@@ -102,19 +91,7 @@
       </thead>
       <tbody id="an_tbody">
         {% for a in an_formset %}
-        <tr class="border-b">
-          <td class="py-1">{{ a.anhaenger }}</td>
-          <td class="py-1">{{ a.kilometer }}</td>
-          <!-- Std. entfernt für Neuanlage -->
-          <td class="py-1">
-            {% if a.instance.pk %}
-              {{ a.DELETE }} löschen
-            {% else %}
-              <button type="button" class="text-sm text-red-600" data-action="remove-form-row" data-form-prefix="{{ a.prefix }}">Löschen</button>
-            {% endif %}
-            {{ a.id }}
-          </td>
-        </tr>
+          {% include "dienst/_anhaenger_row.html" with form=a %}
         {% empty %}
         {% endfor %}
       </tbody>

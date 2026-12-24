@@ -15,10 +15,10 @@ from django.utils.html import format_html_join
 
 from core.forms import (
     TeilnahmeAlleMitgliederBaseFormSet, TeilnahmeAlleMitgliederForm,
-    teilnahme_mitglieder, teilnahme_zeilen_aus_formset,
+    formset_hinweise, teilnahme_mitglieder, teilnahme_zeilen_aus_formset,
 )
 from core.models import Mitglied, Einsatzstichwort
-from core.services.mail import send_mail_with_pdf_to_active
+from core.services.mail import KEINE_EMPFAENGER_HINWEIS, send_mail_with_pdf_to_active
 from core.utils.files import safe_filename
 
 from .models import Einsatz, EinsatzTeilnahme
@@ -121,7 +121,7 @@ def einsatz_neu(request):
                 messages.warning(request, "Einsatz gespeichert, aber das PDF konnte nicht erzeugt werden. Es wurde keine E-Mail versendet. Bitte Admin informieren.")
             else:
                 try:
-                    send_mail_with_pdf_to_active(
+                    gesendet = send_mail_with_pdf_to_active(
                         subject="Neue Einsatzliste eingegangen",
                         body_text="Automatische Nachricht: Eine neue Einsatzliste wurde erfasst.",
                         pdf_bytes=pdf_bytes,
@@ -131,6 +131,9 @@ def einsatz_neu(request):
                 except Exception:
                     logger.exception("Mailversand Einsatz %s fehlgeschlagen", e.kennung)
                     messages.warning(request, "Einsatz gespeichert, aber E-Mail-Versand fehlgeschlagen. Bitte Admin informieren.")
+                else:
+                    if not gesendet:
+                        messages.warning(request, KEINE_EMPFAENGER_HINWEIS.format(bericht="Einsatz"))
             return redirect(reverse("einsatz_detail", args=[e.id]))
         else:
             # Zeilen anhand der abgeschickten mitglied_id zuordnen (aktive oben, JF unten)
@@ -146,6 +149,11 @@ def einsatz_neu(request):
                 "tn_formset": tn_formset,
                 "tn_rows_active": tn_rows_active,
                 "tn_rows_jf": tn_rows_jf,
+                "tabellen_hinweise": formset_hinweise(
+                    ("Löschwasserentnahmestellen", lw_fs), ("Fahrzeuge", vf_fs),
+                    ("Abrollbehälter", ab_fs), ("Anhänger", an_fs), ("Ortsfeuerwehren", of_fs),
+                    ("Zusätzliche Stellen", zs_fs), ("Einsatzmittel", em_fs),
+                ),
             }, status=400)
     else:
         e = Einsatz()
@@ -225,7 +233,7 @@ def einsatz_liste(request):
     qs = Einsatz.objects.nicht_storniert().select_related("stichwort").order_by("-year", "-seq")
     years_qs = Einsatz.objects.nicht_storniert().order_by("-year").values_list("year", flat=True).distinct()
     years = [y for y in years_qs if y is not None]
-    if year.isdigit():
+    if year.isdecimal():
         qs = qs.filter(year=int(year))
     if q:
         qs = qs.filter(

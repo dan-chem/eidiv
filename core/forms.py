@@ -39,6 +39,26 @@ def teilnahme_zeilen_aus_formset(tn_formset):
     return aktive, jf
 
 
+def formset_hinweise(*bereiche):
+    """Fehler der Tabellen als Klartext fuer den Hinweiskasten ueber dem Formular.
+
+    bereiche: Paare (Bezeichnung, Formset). Noetig, weil Tabellen in ausgeblendeten Abschnitten
+    liegen koennen und Fehler wie doppelte Fahrzeuge zu keiner einzelnen Zeile gehoeren.
+    """
+    hinweise = []
+    for bezeichnung, fs in bereiche:
+        for nr, form in enumerate(fs.forms, start=1):
+            if getattr(form, "cleaned_data", {}).get("DELETE"):
+                continue
+            for feld, fehler in form.errors.items():
+                ort = f"{bezeichnung}, Zeile {nr}"
+                if feld in form.fields:
+                    ort += f" – {form[feld].label}"
+                hinweise += [f"{ort}: {text}" for text in fehler]
+        hinweise += [f"{bezeichnung}: {text}" for text in fs.non_form_errors()]
+    return hinweise
+
+
 class CompatibleSplitDateTimeWidget(forms.SplitDateTimeWidget):
     def value_from_datadict(self, data, files, name):
         values = super().value_from_datadict(data, files, name)

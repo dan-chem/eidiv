@@ -89,6 +89,14 @@ guardedForms.forEach(function (form) {
     button.querySelector('[data-label-saving]')?.classList.remove('hidden');
   });
 });
+// Enter speichert nie, auch nicht auf dem Speichern-Button: Ein versehentliches Enter (z. B. im
+// Mitgliederfilter) wuerde sonst einen unvollstaendigen Bericht speichern und verschicken.
+// Erlaubt bleibt Enter fuer Zeilenumbrueche in Textfeldern, Links und Buttons, die nichts absenden.
+document.addEventListener('keydown', function (event) {
+  if (event.key !== 'Enter' || !event.target.closest('form[data-disable-on-submit]')) return;
+  if (event.target.closest('textarea, a, button[type="button"]')) return;
+  event.preventDefault();
+});
 window.addEventListener('pageshow', function () {
   guardedForms.forEach(function (form) {
     form.dataset.submitting = 'false';

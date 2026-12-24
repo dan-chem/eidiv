@@ -1,10 +1,8 @@
-{% load static %}
 <!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <title>Dienst {{ obj.nummer_formatiert }}</title>
-  <link rel="stylesheet" href="{% if print_css_url %}{{ print_css_url }}{% else %}{% static 'css/print.css' %}{% endif %}">
 </head>
 <body>
 <div class="page-accent"></div>
@@ -100,9 +98,9 @@
     </thead>
     <tbody>
       {% for t in obj.dienstteilnahme_set.all %}
-        {% if not t.mitglied.jugendfeuerwehr %}
+        {% if not t.jugendfeuerwehr %}
           <tr>
-            <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.mitglied.agt %} (AGT){% endif %}</td>
+            <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.agt %} (AGT){% endif %}</td>
             <td>{{ t.fahrzeug_funktion|default:"—" }}</td>
             <td style="text-align:right;">{{ t.agt_minuten|default:"—" }}</td>
           </tr>
@@ -123,9 +121,9 @@
     </thead>
     <tbody>
       {% for t in obj.dienstteilnahme_set.all %}
-        {% if t.mitglied.jugendfeuerwehr %}
+        {% if t.jugendfeuerwehr %}
           <tr>
-            <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.mitglied.agt %} (AGT){% endif %}</td>
+            <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.agt %} (AGT){% endif %}</td>
             <td>{{ t.fahrzeug_funktion|default:"—" }}</td>
             <td style="text-align:right;">{{ t.agt_minuten|default:"—" }}</td>
           </tr>

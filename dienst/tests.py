@@ -400,3 +400,125 @@ class MitgliedAktivTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.aktiv.refresh_from_db()
         self.assertFalse(self.aktiv.aktiv)
+
+
+class TeilnahmeStatusTests(TestCase):
+    """Bestehende Berichte behalten den Mitgliederstatus zum Zeitpunkt der Teilnahme."""
+
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(username="admin", password="secret")
+        self.client.force_login(self.admin)
+        self.dienst = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+
+    def test_wechsel_von_jugend_zu_aktiven_aendert_alte_liste_nicht(self):
+        m = Mitglied.objects.create(name="Jung", vorname="Jana", jugendfeuerwehr=True)
+        DienstTeilnahme.objects.create(dienst=self.dienst, mitglied=m)
+        m.jugendfeuerwehr = False
+        m.hauptamtlich = True
+        m.save()
+
+        self.assertContains(self.client.get(reverse("dienst_detail", args=[self.dienst.pk])), "<td>Jugendfeuerwehr</td>")
+        self.assertEqual(self.dienst.teilnehmer_hauptamtlich, 0)
+        neu = neuer_dienst(datetime(2026, 4, 1, 18, 0, tzinfo=BERLIN))
+        DienstTeilnahme.objects.create(dienst=neu, mitglied=m)
+        self.assertContains(self.client.get(reverse("dienst_detail", args=[neu.pk])), "<td>Aktive</td>")
+        self.assertEqual(neu.teilnehmer_hauptamtlich, 1)
+
+    def test_bericht_mit_agt_minuten_bleibt_nach_statusverlust_speicherbar(self):
+        m = Mitglied.objects.create(name="Alt", vorname="Alois", agt=True)
+        t = DienstTeilnahme.objects.create(dienst=self.dienst, mitglied=m, agt_minuten=20)
+        m.agt = False
+        m.save()
+        data = {
+            "titel": "Korrigiert",
+            "start_dt_0": "2026-03-01", "start_dt_1": "18:00",
+            "ende_dt_0": "2026-03-01", "ende_dt_1": "20:00",
+            "beschreibung": "",
+            "dienstteilnahme_set-TOTAL_FORMS": "1", "dienstteilnahme_set-INITIAL_FORMS": "1",
+            "dienstteilnahme_set-0-id": t.pk, "dienstteilnahme_set-0-dienst": self.dienst.pk,
+            "dienstteilnahme_set-0-mitglied": m.pk, "dienstteilnahme_set-0-agt_minuten": "25",
+        }
+        for prefix in ("dienstfahrzeug_set", "dienstabrollbehaelter_set", "dienstanhaenger_set"):
+            data[f"{prefix}-TOTAL_FORMS"] = data[f"{prefix}-INITIAL_FORMS"] = "0"
+        r = self.client.post(reverse("admin:dienst_dienst_change", args=[self.dienst.pk]), data)
+        self.assertEqual(r.status_code, 302)
+        t.refresh_from_db()
+        self.assertEqual((t.agt_minuten, t.agt), (25, True))
+
+    def test_anderes_mitglied_uebernimmt_dessen_status(self):
+        agt = Mitglied.objects.create(name="A", vorname="A", agt=True)
+        ohne = Mitglied.objects.create(name="B", vorname="B")
+        t = DienstTeilnahme.objects.create(dienst=self.dienst, mitglied=agt, agt_minuten=10)
+        t.mitglied = ohne
+        with self.assertRaises(ValidationError):
+            t.full_clean()
+        t.agt_minuten = None
+        t.full_clean()
+        t.save()
+        t.refresh_from_db()
+        self.assertFalse(t.agt)
+
+
+class DienstFormularHinweiseTests(TestCase):
+    def setUp(self):
+        from core.models import Fahrzeug
+
+        self.client.force_login(get_user_model().objects.create_user(username="user", password="secret"))
+        self.fahrzeug = Fahrzeug.objects.create(typ="LF", funkrufname="40/1")
+
+    def _post(self, **extra):
+        data = {
+            "titel": "Übung",
+            "start_dt_0": "2026-04-01", "start_dt_1": "18:00",
+            "ende_dt_0": "2026-04-01", "ende_dt_1": "20:00",
+        }
+        for prefix in ("fv", "ab", "an", "tn"):
+            data[f"{prefix}-TOTAL_FORMS"] = data[f"{prefix}-INITIAL_FORMS"] = "0"
+        data.update(extra)
+        with mock.patch("dienst.views.render_html_to_pdf_bytes", return_value=b"%PDF-test"):
+            return self.client.post(reverse("dienst_neu"), data, follow=True)
+
+    def test_kilometer_ohne_fahrzeug_wird_erklaert(self):
+        r = self._post(**{"fv-TOTAL_FORMS": "1", "fv-0-kilometer": "5"})
+        self.assertContains(r, "Fahrzeuge, Zeile 1 – Fahrzeug: Dieses Feld ist zwingend erforderlich.", status_code=400)
+
+    def test_doppeltes_fahrzeug_wird_erklaert(self):
+        r = self._post(**{"fv-TOTAL_FORMS": "2", "fv-0-fahrzeug": self.fahrzeug.pk, "fv-1-fahrzeug": self.fahrzeug.pk})
+        self.assertContains(r, "Fahrzeuge: Bitte die doppelten Daten", status_code=400)
+
+    def test_hinweis_ohne_mail_empfaenger(self):
+        self.assertContains(self._post(), "keine aktiven Mail-Empfänger")
+        MailEmpfaenger.objects.create(email="wehr@example.org")
+        self.assertNotContains(self._post(), "keine aktiven Mail-Empfänger")
+
+    def test_ungueltige_jahresangabe_fuehrt_nicht_zum_serverfehler(self):
+        for name, feld in (("index", "e_year"), ("index", "d_year"), ("dienst_liste", "year"), ("einsatz_liste", "year")):
+            self.assertEqual(self.client.get(reverse(name), {feld: "²"}).status_code, 200)
+
+
+class AdminPdfRechteTests(TestCase):
+    def setUp(self):
+        self.dienst = neuer_dienst(datetime(2026, 4, 1, 18, 0, tzinfo=BERLIN))
+        self.staff = get_user_model().objects.create_user(username="staff", password="secret", is_staff=True)
+        MailEmpfaenger.objects.create(email="wehr@example.org")
+        self.pdf = reverse("admin:dienst_dienst_pdf", args=[self.dienst.pk])
+        self.resend = reverse("admin:dienst_dienst_resend", args=[self.dienst.pk])
+
+    def test_ohne_rechte_weder_pdf_noch_mail(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(self.pdf).status_code, 403)
+        self.assertEqual(self.client.get(self.resend).status_code, 403)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_stornierte_pdfs_nur_fuer_superuser(self):
+        self.staff.user_permissions.add(*Permission.objects.filter(codename__in=["view_dienst", "change_dienst"]))
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(self.pdf)["Content-Type"], "application/pdf")
+        stornieren(self.dienst)
+        r = self.client.get(self.pdf, follow=True)
+        self.assertContains(r, "Das PDF können nur Administratoren öffnen")
+        self.client.get(self.resend)
+        self.assertEqual(len(mail.outbox), 0)
+
+        self.client.force_login(get_user_model().objects.create_superuser(username="admin", password="secret"))
+        self.assertEqual(self.client.get(self.pdf)["Content-Type"], "application/pdf")

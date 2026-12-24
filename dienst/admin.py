@@ -1,5 +1,5 @@
 from django.contrib import admin, messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -8,15 +8,12 @@ from django.utils.html import format_html
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
-from django.templatetags.static import static
-
-from weasyprint import HTML  # für PDF
 
 from core.services.mail import send_mail_with_pdf_to_active
 from core.services.nummern import stornieren, stornierung_aufheben
 from core.utils.files import safe_filename
 
-from .services import assign_running_number
+from .services import assign_running_number, render_html_to_pdf_bytes
 
 from .models import (
     Dienst,
@@ -53,9 +50,6 @@ class DienstTeilnahmeInline(admin.TabularInline):
     extra = 0
     fields = ("mitglied", "fahrzeug_funktion", "agt_minuten")
     autocomplete_fields = ("mitglied",)
-
-def _render_html_to_pdf_bytes(html: str, base_url=None) -> bytes:
-    return HTML(string=html, base_url=base_url).write_pdf()
 
 @admin.register(Dienst)
 class DienstAdmin(admin.ModelAdmin):
@@ -95,8 +89,14 @@ class DienstAdmin(admin.ModelAdmin):
 
     def view_pdf(self, request, pk: int, *args, **kwargs):
         obj = get_object_or_404(Dienst, pk=pk)
+        if not self.has_view_permission(request, obj):
+            raise PermissionDenied
+        # PDFs stornierter Berichte sind nur fuer Superuser zugaenglich
+        if obj.storniert and not request.user.is_superuser:
+            messages.error(request, f"Dienst {obj.kennung} ist storniert. Das PDF können nur Administratoren öffnen.")
+            return HttpResponseRedirect(reverse("admin:dienst_dienst_change", args=[obj.pk]))
         html = render_to_string("dienst/pdf.html", {"obj": obj})
-        pdf = _render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
+        pdf = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
         resp = HttpResponse(pdf, content_type="application/pdf")
         safe_name = safe_filename(f"Dienst_{obj.nummer_formatiert}.pdf")  # <-- safe
         resp["Content-Disposition"] = f'inline; filename="{safe_name}"'
@@ -104,12 +104,13 @@ class DienstAdmin(admin.ModelAdmin):
 
     def resend_mail(self, request, pk: int, *args, **kwargs):
         obj = get_object_or_404(Dienst, pk=pk)
+        if not self.has_change_permission(request, obj):
+            raise PermissionDenied
         if obj.storniert:
             messages.error(request, f"Dienst {obj.kennung} ist storniert und wird nicht erneut versendet.")
             return HttpResponseRedirect(reverse("admin:dienst_dienst_change", args=[obj.pk]))
-        css_url = request.build_absolute_uri(static('css/print.css'))
-        html = render_to_string("dienst/pdf.html", {"obj": obj, "print_css_url": css_url})
-        pdf = _render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
+        html = render_to_string("dienst/pdf.html", {"obj": obj})
+        pdf = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
         sent = send_mail_with_pdf_to_active(
             subject="Neue Dienstliste eingegangen",
             body_text="Automatische Nachricht: Eine neue Dienstliste wurde erfasst.",
@@ -121,7 +122,7 @@ class DienstAdmin(admin.ModelAdmin):
         return HttpResponseRedirect(reverse("admin:dienst_dienst_change", args=[obj.pk]))
 
     # Bulk-Action: Mails erneut senden
-    @admin.action(description="PDF per Mail erneut senden")
+    @admin.action(description="PDF per Mail erneut senden", permissions=["change"])
     def action_resend_mail(self, request, queryset):
         total_sent = 0
         storniert = queryset.filter(storniert=True).count()
@@ -130,7 +131,7 @@ class DienstAdmin(admin.ModelAdmin):
         queryset = queryset.filter(storniert=False)
         for obj in queryset:
             html = render_to_string("dienst/pdf.html", {"obj": obj})
-            pdf = _render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
+            pdf = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
             total_sent += send_mail_with_pdf_to_active(
                 subject="Neue Dienstliste eingegangen",
                 body_text="Automatische Nachricht: Eine neue Dienstliste wurde erfasst.",

@@ -1,5 +1,5 @@
 from django.contrib import admin, messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -8,7 +8,6 @@ from django.utils.html import format_html
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
-from django.templatetags.static import static
 from core.utils.files import safe_filename
 
 from .models import (
@@ -176,6 +175,12 @@ class EinsatzAdmin(admin.ModelAdmin):
     # PDF inline anzeigen
     def view_pdf(self, request, pk: int, *args, **kwargs):
         obj = get_object_or_404(Einsatz, pk=pk)
+        if not self.has_view_permission(request, obj):
+            raise PermissionDenied
+        # PDFs stornierter Berichte sind nur fuer Superuser zugaenglich
+        if obj.storniert and not request.user.is_superuser:
+            messages.error(request, f"Einsatz {obj.kennung} ist storniert. Das PDF können nur Administratoren öffnen.")
+            return HttpResponseRedirect(reverse("admin:einsatz_einsatz_change", args=[obj.pk]))
         html = render_to_string("einsatz/pdf.html", {"obj": obj})
         pdf = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
         resp = HttpResponse(pdf, content_type="application/pdf")
@@ -186,10 +191,11 @@ class EinsatzAdmin(admin.ModelAdmin):
     # Mail erneut mit PDF-Anhang verschicken (zentraler Mail-Service)
     def resend_mail(self, request, pk: int, *args, **kwargs):
         obj = get_object_or_404(Einsatz, pk=pk)
+        if not self.has_change_permission(request, obj):
+            raise PermissionDenied
         if obj.storniert:
             messages.error(request, f"Einsatz {obj.kennung} ist storniert und wird nicht erneut versendet.")
             return HttpResponseRedirect(reverse("admin:einsatz_einsatz_change", args=[obj.pk]))
-        css_url = request.build_absolute_uri(static('css/print.css'))
         html = render_to_string("einsatz/pdf.html", {"obj": obj})
         pdf = render_html_to_pdf_bytes(html, base_url=request.build_absolute_uri("/"))
         sent = send_mail_with_pdf_to_active(
@@ -203,7 +209,7 @@ class EinsatzAdmin(admin.ModelAdmin):
         return HttpResponseRedirect(reverse("admin:einsatz_einsatz_change", args=[obj.pk]))
 
     # Bulk-Action: Mails erneut senden
-    @admin.action(description="PDF per Mail erneut senden")
+    @admin.action(description="PDF per Mail erneut senden", permissions=["change"])
     def action_resend_mail(self, request, queryset):
         total_sent = 0
         storniert = queryset.filter(storniert=True).count()

@@ -1,7 +1,8 @@
 <tr class="border-b">
-  <td class="py-1">{{ form.anhaenger }}</td>
-  <td class="py-1">{{ form.kilometer }}</td>
+  <td class="py-1">{{ form.anhaenger }}{% if form.anhaenger.errors %}<div class="text-red-600 text-xs">{{ form.anhaenger.errors|join:", " }}</div>{% endif %}</td>
+  <td class="py-1">{{ form.kilometer }}{% if form.kilometer.errors %}<div class="text-red-600 text-xs">{{ form.kilometer.errors|join:", " }}</div>{% endif %}</td>
   <td class="py-1">
+    {% if form.non_field_errors %}<div class="text-red-600 text-xs">{{ form.non_field_errors|join:", " }}</div>{% endif %}
     {% if form.instance.pk %}
       {{ form.DELETE }} löschen
     {% else %}

@@ -1,4 +1,5 @@
 # core/models.py
+from django.core.exceptions import ValidationError
 from django.db import models
 
 class Mitglied(models.Model):
@@ -163,3 +164,43 @@ class BerichtQuerySet(models.QuerySet):
 
     def nicht_storniert(self):
         return self.filter(storniert=False)
+
+
+class TeilnahmeStatus(models.Model):
+    """
+    Status des Mitglieds zum Zeitpunkt der Teilnahme (gemeinsame Basis der Teilnahme-Modelle).
+
+    Wird beim Anlegen vom Mitglied kopiert und danach nicht mehr veraendert, damit bestehende
+    Berichte gleich bleiben, wenn jemand z. B. von der Jugendfeuerwehr zu den Aktiven wechselt.
+    Nur wenn in einer Zeile ein anderes Mitglied eingetragen wird, wird der Status neu kopiert.
+    """
+    STATUS_FELDER = ("agt", "hauptamtlich", "jugendfeuerwehr")
+
+    agt = models.BooleanField(default=False, editable=False, verbose_name="Atemschutzgeräteträger")
+    hauptamtlich = models.BooleanField(default=False, editable=False)
+    jugendfeuerwehr = models.BooleanField(default=False, editable=False, verbose_name="Jugendfeuerwehr")
+
+    class Meta:
+        abstract = True
+
+    def uebernehme_status(self):
+        if self.mitglied_id is None:
+            return
+        if not self._state.adding:
+            unveraendert = type(self).objects.filter(pk=self.pk, mitglied_id=self.mitglied_id).exists()
+            if unveraendert:
+                return
+        for feld in self.STATUS_FELDER:
+            setattr(self, feld, getattr(self.mitglied, feld))
+
+    def clean(self):
+        super().clean()
+        self.uebernehme_status()
+        if self.agt_minuten is not None and self.agt_minuten < 0:
+            raise ValidationError("AGT-Minuten dürfen nicht negativ sein.")
+        if self.agt_minuten is not None and self.mitglied_id and not self.agt:
+            raise ValidationError("AGT-Minuten nur für AGT-Mitglieder erlaubt.")
+
+    def save(self, *args, **kwargs):
+        self.uebernehme_status()
+        super().save(*args, **kwargs)

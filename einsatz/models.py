@@ -13,7 +13,7 @@ from core.models import (
     MeldendeStelle, Brandumfang, Brandausbreitung, Brandgut, Brandobjekt,
     Loeschwasserentnahmestelle, Schadensereignis, PersonenrettungTyp,
     Sicherheitswache, Fehlalarm, Sonstige, Ortsfeuerwehr, Einsatzstichwort,
-    BerichtQuerySet,
+    BerichtQuerySet, TeilnahmeStatus,
 )
 from core.services.nummern import pruefe_jahr_unveraendert
 
@@ -95,6 +95,16 @@ class Einsatz(models.Model):
             return "—"  # noch nicht vergeben (z. B. Admin-Formular "Hinzufügen")
         return f"{self.seq:03d}/{self.year}"
 
+    # Welche Abschnitte zur Kategorie gehoeren (wie static/js/einsatz-form.js). Angaben aus dem
+    # anderen Abschnitt bleiben gespeichert, erscheinen aber nicht im PDF.
+    @property
+    def zeigt_brand(self):
+        return self.stichwort.kategorie == Einsatzstichwort.KAT_BRAND
+
+    @property
+    def zeigt_thl(self):
+        return self.stichwort.kategorie in (Einsatzstichwort.KAT_THL, Einsatzstichwort.KAT_ABC)
+
     @property
     def dauer_minuten(self):
         if self.start_dt and self.ende_dt:
@@ -121,7 +131,7 @@ class Einsatz(models.Model):
 
     @property
     def teilnehmer_hauptamtlich(self):
-        return self.einsatzteilnahme_set.filter(mitglied__hauptamtlich=True).count()
+        return self.einsatzteilnahme_set.filter(hauptamtlich=True).count()
 
     @property
     def teilnehmer_ehrenamtlich(self):
@@ -218,7 +228,7 @@ class EinsatzEinsatzmittel(models.Model):
     class Meta:
         unique_together = [("einsatz", "einsatzmittel")]
 
-class EinsatzTeilnahme(models.Model):
+class EinsatzTeilnahme(TeilnahmeStatus):
     einsatz = models.ForeignKey(Einsatz, on_delete=models.CASCADE)
     mitglied = models.ForeignKey(Mitglied, on_delete=models.PROTECT)
     fahrzeug_funktion = models.CharField(max_length=80, blank=True)
@@ -227,9 +237,3 @@ class EinsatzTeilnahme(models.Model):
     class Meta:
         unique_together = [("einsatz", "mitglied")]
         ordering = ["mitglied__name", "mitglied__vorname"]
-
-    def clean(self):
-        if self.agt_minuten is not None and self.agt_minuten < 0:
-            raise ValidationError("AGT-Minuten dürfen nicht negativ sein.")
-        if self.agt_minuten is not None and not self.mitglied.agt:
-            raise ValidationError("AGT-Minuten nur für AGT-Mitglieder erlaubt.")

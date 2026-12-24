@@ -8,6 +8,11 @@ from core.utils.files import safe_filename
 def get_active_recipients() -> list[str]:
     return list(MailEmpfaenger.objects.filter(aktiv=True).values_list("email", flat=True))
 
+KEINE_EMPFAENGER_HINWEIS = (
+    "{bericht} gespeichert, aber es wurde keine E-Mail versendet: "
+    "Es sind keine aktiven Mail-Empfänger eingetragen. Bitte Admin informieren."
+)
+
 def send_mail_text(
     subject: str,
     body_text: str,

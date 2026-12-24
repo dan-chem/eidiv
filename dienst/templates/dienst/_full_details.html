@@ -44,8 +44,8 @@
         <tbody>
           {% for row in obj.dienstteilnahme_set.all %}
             <tr>
-              <td>{{ row.mitglied }}{% if row.mitglied.agt %} <span class="badge badge-agt">AGT</span>{% endif %}</td>
-              <td>{{ row.mitglied.jugendfeuerwehr|yesno:"Jugendfeuerwehr,Aktive" }}</td>
+              <td>{{ row.mitglied }}{% if row.agt %} <span class="badge badge-agt">AGT</span>{% endif %}</td>
+              <td>{{ row.jugendfeuerwehr|yesno:"Jugendfeuerwehr,Aktive" }}</td>
               <td>{{ row.fahrzeug_funktion|default:"-" }}</td>
               <td>{{ row.agt_minuten|default_if_none:"-" }}</td>
             </tr>

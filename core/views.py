@@ -16,9 +16,9 @@ def index(request):
     d_year = request.GET.get("d_year")
 
     # Übersicht-Jahr: Priorität e_year, dann d_year, sonst aktuelles Jahr
-    if e_year and e_year.isdigit():
+    if e_year and e_year.isdecimal():
         overview_year = int(e_year)
-    elif d_year and d_year.isdigit():
+    elif d_year and d_year.isdecimal():
         overview_year = int(d_year)
     else:
         overview_year = timezone.now().year
@@ -41,9 +41,9 @@ def index(request):
     recent_dienste_qs = Dienst.objects.nicht_storniert().filter(
         start_dt__lte=timezone.now()
     ).order_by("-start_dt", "-year", "-seq")
-    if e_year and e_year.isdigit():
+    if e_year and e_year.isdecimal():
         recent_einsaetze_qs = recent_einsaetze_qs.filter(year=int(e_year))
-    if d_year and d_year.isdigit():
+    if d_year and d_year.isdecimal():
         recent_dienste_qs = recent_dienste_qs.filter(year=int(d_year))
 
     recent_einsaetze = recent_einsaetze_qs[:5]

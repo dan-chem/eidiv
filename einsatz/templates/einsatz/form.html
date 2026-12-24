@@ -12,6 +12,7 @@
       {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
       {% for field in form %}{% for err in field.errors %}<li>{{ field.label }}: {{ err }}</li>{% endfor %}{% endfor %}
       {% for field in person_form %}{% for err in field.errors %}<li>Person – {{ field.label }}: {{ err }}</li>{% endfor %}{% endfor %}
+      {% for hinweis in tabellen_hinweise %}<li>{{ hinweis }}</li>{% endfor %}
       <li class="list-none -ml-5 mt-1 text-red-700/80">Weitere Hinweise stehen gegebenenfalls direkt bei den Tabellen.</li>
     </ul>
   </div>
