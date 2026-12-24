@@ -486,6 +486,22 @@ class DienstFormularHinweiseTests(TestCase):
         r = self._post(**{"fv-TOTAL_FORMS": "2", "fv-0-fahrzeug": self.fahrzeug.pk, "fv-1-fahrzeug": self.fahrzeug.pk})
         self.assertContains(r, "Fahrzeuge: Bitte die doppelten Daten", status_code=400)
 
+    def test_geloeschte_zeile_bleibt_nach_formularfehler_geloescht(self):
+        zeilen = {
+            "fv-TOTAL_FORMS": "3",
+            "fv-0-fahrzeug": self.fahrzeug.pk, "fv-0-DELETE": "on",
+            "fv-1-kilometer": "5",
+        }
+        r = self._post(**zeilen)
+        self.assertContains(r, '<tr class="border-b" style="display:none">', count=1, status_code=400)
+        self.assertContains(r, '<input type="hidden" name="fv-0-DELETE" value="on">', count=1, status_code=400)
+        # Nur sichtbare Zeilen zaehlen
+        self.assertContains(r, "Fahrzeuge, Zeile 1 – Fahrzeug", status_code=400)
+
+        zeilen["fv-1-kilometer"] = ""
+        self.assertEqual(self._post(**zeilen).status_code, 200)
+        self.assertEqual(Dienst.objects.get().dienstfahrzeug_set.count(), 0)
+
     def test_hinweis_ohne_mail_empfaenger(self):
         self.assertContains(self._post(), "keine aktiven Mail-Empfänger")
         MailEmpfaenger.objects.create(email="wehr@example.org")

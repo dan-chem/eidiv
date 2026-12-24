@@ -280,3 +280,18 @@ class EinsatzNeuTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 302)
         self.client.force_login(get_user_model().objects.create_superuser(username="admin", password="secret"))
         self.assertEqual(self.client.get(url)["Content-Type"], "application/pdf")
+
+    def test_geloeschte_zeilen_bleiben_nach_formularfehler_geloescht(self):
+        listen = ("lw", "em", "vf", "ab", "an", "of", "zs")
+        data = {"tn-TOTAL_FORMS": "0", "tn-INITIAL_FORMS": "0"}  # Pflichtfelder fehlen
+        for p in listen:
+            data.update({f"{p}-TOTAL_FORMS": "1", f"{p}-INITIAL_FORMS": "0", f"{p}-0-DELETE": "on"})
+        r = self.client.post(reverse("einsatz_neu"), data)
+        self.assertContains(r, 'style="display:none"', count=len(listen), status_code=400)
+        for p in listen:
+            self.assertContains(r, f'<input type="hidden" name="{p}-0-DELETE" value="on">', status_code=400)
+
+    def test_neue_zeile_ist_sichtbar(self):
+        r = self.client.get(reverse("einsatz_htmx_add_fahrzeug"))
+        self.assertNotContains(r, "display:none")
+        self.assertNotContains(r, "-DELETE")

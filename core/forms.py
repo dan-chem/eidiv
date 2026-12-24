@@ -47,9 +47,9 @@ def formset_hinweise(*bereiche):
     """
     hinweise = []
     for bezeichnung, fs in bereiche:
-        for nr, form in enumerate(fs.forms, start=1):
-            if getattr(form, "cleaned_data", {}).get("DELETE"):
-                continue
+        # Geloeschte Zeilen sind im Formular ausgeblendet und zaehlen deshalb nicht mit
+        sichtbar = [f for f in fs.forms if not getattr(f, "cleaned_data", {}).get("DELETE")]
+        for nr, form in enumerate(sichtbar, start=1):
             for feld, fehler in form.errors.items():
                 ort = f"{bezeichnung}, Zeile {nr}"
                 if feld in form.fields:

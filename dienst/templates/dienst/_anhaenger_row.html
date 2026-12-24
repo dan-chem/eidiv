@@ -1,4 +1,4 @@
-<tr class="border-b">
+<tr class="border-b"{% if form.DELETE.value %} style="display:none"{% endif %}>
   <td class="py-1">{{ form.anhaenger }}{% if form.anhaenger.errors %}<div class="text-red-600 text-xs">{{ form.anhaenger.errors|join:", " }}</div>{% endif %}</td>
   <td class="py-1">{{ form.kilometer }}{% if form.kilometer.errors %}<div class="text-red-600 text-xs">{{ form.kilometer.errors|join:", " }}</div>{% endif %}</td>
   <td class="py-1">
@@ -8,6 +8,7 @@
     {% else %}
       <button type="button" class="text-sm text-red-600" data-action="remove-form-row" data-form-prefix="{{ form.prefix }}">Löschen</button>
     {% endif %}
+    {% if form.DELETE.value and not form.instance.pk %}<input type="hidden" name="{{ form.prefix }}-DELETE" value="on">{% endif %}
     {{ form.id }}
   </td>
 </tr>
