@@ -92,8 +92,8 @@ class EinsatzZusatzstelleInline(admin.TabularInline):
 class EinsatzTeilnahmeInline(admin.TabularInline):
     model = EinsatzTeilnahme
     extra = 0
-    fields = ("mitglied", "fahrzeug_funktion", "agt_minuten")
-    autocomplete_fields = ("mitglied",)
+    fields = ("mitglied", "fahrzeug", "geraetehaus", "gruppenfuehrer", "maschinist", "agt_minuten", "fahrzeug_funktion")
+    autocomplete_fields = ("mitglied", "fahrzeug")
 
 @admin.register(Einsatz)
 class EinsatzAdmin(admin.ModelAdmin):

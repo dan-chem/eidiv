@@ -59,6 +59,16 @@ def formset_hinweise(*bereiche):
     return hinweise
 
 
+def teilnahme_hinweise(zeilen):
+    """Fehler der Teilnehmerliste mit Namen; zeilen wie aus _build_grouped_rows."""
+    return [
+        f"{zeile['m']}: {text}"
+        for zeile in zeilen
+        for fehler in zeile["form"].errors.values()
+        for text in fehler
+    ]
+
+
 class CompatibleSplitDateTimeWidget(forms.SplitDateTimeWidget):
     def value_from_datadict(self, data, files, name):
         values = super().value_from_datadict(data, files, name)
@@ -105,11 +115,50 @@ class StyledAuthenticationForm(AuthenticationForm):
             "placeholder": "Passwort",
         })
 
+# Auswahlwert neben den Fahrzeug-IDs
+GERAETEHAUS = "geraetehaus"
+
+
+class FahrzeugSelect(forms.Select):
+    """Fahrzeugauswahl, die den Funkrufnamen für die Teilnehmerliste mitgibt (static/js/teilnahme.js)."""
+
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        fahrzeug = getattr(value, "instance", None)
+        if fahrzeug is not None:
+            option["attrs"]["data-funkrufname"] = fahrzeug.funkrufname
+        return option
+
+
+def gewaehlte_fahrzeuge(fahrzeug_formset):
+    """Fahrzeuge aus dem abgeschickten Abschnitt "Fahrzeuge", ohne gelöschte Zeilen und Dubletten."""
+    fahrzeug_formset.is_valid()
+    angaben = [getattr(f, "cleaned_data", {}) for f in fahrzeug_formset.forms]
+    return list(dict.fromkeys(cd["fahrzeug"] for cd in angaben if cd.get("fahrzeug") and not cd.get("DELETE")))
+
+
 class TeilnahmeAlleMitgliederForm(forms.Form):
     mitglied_id = forms.IntegerField(widget=forms.HiddenInput)
     selected = forms.BooleanField(required=False, label="nimmt teil")
-    fahrzeug_funktion = forms.CharField(required=False, max_length=80)
-    agt_minuten = forms.IntegerField(required=False, min_value=0)
+    fahrzeug = forms.ChoiceField(
+        required=False,
+        error_messages={"invalid_choice": "Dieses Fahrzeug ist oben unter „Fahrzeuge“ nicht ausgewählt."},
+        widget=forms.Select(attrs={"class": "w-full border rounded px-2 py-1", "data-teilnahme-fahrzeug": ""}),
+    )
+    gruppenfuehrer = forms.BooleanField(required=False, label="Gruppenführer")
+    maschinist = forms.BooleanField(required=False, label="Maschinist")
+    agt_minuten = forms.IntegerField(
+        required=False, min_value=0,
+        # border-gray-200: gleicher heller Rahmen wie die Fahrzeugauswahl (Zahlenfelder sind sonst dunkler)
+        widget=forms.NumberInput(attrs={"class": "w-full border border-gray-200 rounded px-2 py-1"}),
+    )
+
+    def __init__(self, *args, fahrzeuge=(), **kwargs):
+        """fahrzeuge: die im Abschnitt "Fahrzeuge" gewählten Fahrzeuge; nur sie sind auswählbar."""
+        super().__init__(*args, **kwargs)
+        self.fields["fahrzeug"].choices = [("", "—"), (GERAETEHAUS, "Gerätehaus")] + [
+            (str(f.pk), f.funkrufname) for f in fahrzeuge
+        ]
 
 
 class TeilnahmeAlleMitgliederBaseFormSet(BaseFormSet):

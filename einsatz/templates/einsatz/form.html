@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load assets %}
 {% block content %}
 <div class="mb-5">
   <h1 class="text-2xl font-semibold text-slate-900">Einsatz erfassen</h1>
@@ -271,75 +271,14 @@
     <div class="text-red-600 text-sm mb-3">{{ tn_formset.non_form_errors }}</div>
   {% endif %}
 
+  <p class="mb-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-fahrzeug-hinweis hidden></p>
+
   <h3 class="font-medium mb-1">Aktive</h3>
-  <table class="w-full text-sm mb-4">
-    <thead>
-      <tr class="text-left border-b">
-        <th class="py-2" style="width:120px;">Teilnahme</th>
-        <th class="py-2">Mitglied</th>
-        <th class="py-2">Fahrzeug/Funktion</th>
-        <th class="py-2" style="width:120px;">AGT (Min)</th>
-      </tr>
-    </thead>
-    <tbody id="tn_tbody_active">
-      {% for row in tn_rows_active %}
-        {% if row.show_initial %}
-          <tr class="bg-gray-50">
-            <td colspan="4" class="py-1 font-semibold">{{ row.initial }}</td>
-          </tr>
-        {% endif %}
-        <tr class="border-b"
-            data-agt="{{ row.m.agt|yesno:'1,0' }}"
-            data-search="{{ row.m.name }}, {{ row.m.vorname }} {{ row.m.vorname }} {{ row.m.name }}">
-          <td class="py-1">{{ row.form.selected }} {{ row.form.mitglied_id }}</td>
-          <td class="py-1">
-            {{ row.m.name }}, {{ row.m.vorname }}
-            {% if row.m.agt %}<span class="ml-2 text-xs px-2 py-0.5 rounded bg-green-100 text-green-800">AGT</span>{% endif %}
-          </td>
-          <td class="py-1">{{ row.form.fahrzeug_funktion }}{% if row.form.fahrzeug_funktion.errors %}<div class="text-red-600 text-xs">{{ row.form.fahrzeug_funktion.errors|join:", " }}</div>{% endif %}</td>
-          <td class="py-1 agt-cell">
-            {{ row.form.agt_minuten }}
-            {% if row.form.agt_minuten.errors %}
-              <div class="text-red-600 text-xs">{{ row.form.agt_minuten.errors|join:", " }}</div>
-            {% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% include "_teilnahme_tabelle.html" with rows=tn_rows_active tbody_id="tn_tbody_active" %}
 
   {% if tn_rows_jf %}
   <h3 class="font-medium mb-1">Jugendfeuerwehr</h3>
-  <table class="w-full text-sm">
-    <thead>
-      <tr class="text-left border-b">
-        <th class="py-2" style="width:120px;">Teilnahme</th>
-        <th class="py-2">Mitglied</th>
-        <th class="py-2">Fahrzeug/Funktion</th>
-        <th class="py-2" style="width:120px;">AGT (Min)</th>
-      </tr>
-    </thead>
-    <tbody id="tn_tbody_jf">
-      {% for row in tn_rows_jf %}
-        {% if row.show_initial %}
-          <tr class="bg-gray-50">
-            <td colspan="4" class="py-1 font-semibold">{{ row.initial }}</td>
-          </tr>
-        {% endif %}
-        <tr class="border-b"
-            data-agt="{{ row.m.agt|yesno:'1,0' }}"
-            data-search="{{ row.m.name }}, {{ row.m.vorname }} {{ row.m.vorname }} {{ row.m.name }}">
-          <td class="py-1">{{ row.form.selected }} {{ row.form.mitglied_id }}</td>
-          <td class="py-1">
-            {{ row.m.name }}, {{ row.m.vorname }}
-            {% if row.m.agt %}<span class="badge badge-agt ml-2">AGT</span>{% endif %}
-          </td>
-          <td class="py-1">{{ row.form.fahrzeug_funktion }}{% if row.form.fahrzeug_funktion.errors %}<div class="text-red-600 text-xs">{{ row.form.fahrzeug_funktion.errors|join:", " }}</div>{% endif %}</td>
-          <td class="py-1">{{ row.form.agt_minuten }}{% if row.form.agt_minuten.errors %}<div class="text-red-600 text-xs">{{ row.form.agt_minuten.errors|join:", " }}</div>{% endif %}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% include "_teilnahme_tabelle.html" with rows=tn_rows_jf tbody_id="tn_tbody_jf" %}
   {% endif %}
 </section>
 
@@ -362,8 +301,8 @@
   </div>
 </form>
 
-<script src="{% static 'js/einsatz-form.js' %}"></script>
+<script src="{% asset 'js/einsatz-form.js' %}"></script>
 
-<script src="{% static 'js/teilnahme.js' %}"></script>
+<script src="{% asset 'js/teilnahme.js' %}"></script>
 
 {% endblock %}

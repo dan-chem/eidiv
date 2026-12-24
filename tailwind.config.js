@@ -13,6 +13,8 @@ module.exports = {
     "./dienst/**/*.py",
     "./static/js/**/*.js",
   ],
+  // Im Template zusammengesetzt (kat-{{ kategorie }}), deshalb findet Tailwind sie nicht selbst
+  safelist: ["kat-brand", "kat-thl", "kat-abc", "kat-info", "kat-sonstig"],
   theme: {
     extend: {
       colors: {

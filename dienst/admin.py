@@ -48,8 +48,8 @@ class DienstAnhaengerInline(admin.TabularInline):
 class DienstTeilnahmeInline(admin.TabularInline):
     model = DienstTeilnahme
     extra = 0
-    fields = ("mitglied", "fahrzeug_funktion", "agt_minuten")
-    autocomplete_fields = ("mitglied",)
+    fields = ("mitglied", "fahrzeug", "geraetehaus", "gruppenfuehrer", "maschinist", "agt_minuten", "fahrzeug_funktion")
+    autocomplete_fields = ("mitglied", "fahrzeug")
 
 @admin.register(Dienst)
 class DienstAdmin(admin.ModelAdmin):

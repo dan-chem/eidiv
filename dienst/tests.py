@@ -379,7 +379,7 @@ class MitgliedAktivTests(TestCase):
             "ende_dt_0": "2026-04-01", "ende_dt_1": "20:00",
             "tn-TOTAL_FORMS": "2", "tn-INITIAL_FORMS": "0",
             "tn-0-mitglied_id": str(self.aktiv.pk),
-            "tn-1-mitglied_id": str(bernd.pk), "tn-1-selected": "on", "tn-1-fahrzeug_funktion": "Maschinist",
+            "tn-1-mitglied_id": str(bernd.pk), "tn-1-selected": "on", "tn-1-maschinist": "on",
         }
         for prefix in ("fv", "ab", "an"):
             data[f"{prefix}-TOTAL_FORMS"] = "0"
@@ -388,7 +388,7 @@ class MitgliedAktivTests(TestCase):
         self.assertEqual(r.status_code, 400)
         zeilen = {row["m"].pk: row["form"] for row in r.context["tn_rows_active"]}
         self.assertEqual(set(zeilen), {self.aktiv.pk, bernd.pk})
-        self.assertEqual(zeilen[bernd.pk]["fahrzeug_funktion"].value(), "Maschinist")
+        self.assertTrue(zeilen[bernd.pk]["maschinist"].value())
         self.assertFalse(zeilen[self.aktiv.pk]["selected"].value())
 
     def test_admin_aktion_deaktiviert(self):
@@ -538,3 +538,106 @@ class AdminPdfRechteTests(TestCase):
 
         self.client.force_login(get_user_model().objects.create_superuser(username="admin", password="secret"))
         self.assertEqual(self.client.get(self.pdf)["Content-Type"], "application/pdf")
+
+
+class EinteilungTests(TestCase):
+    """Fahrzeug/Gerätehaus, Gruppenführer und Maschinist in der Teilnehmerliste."""
+
+    def setUp(self):
+        from core.models import Fahrzeug
+
+        self.client.force_login(get_user_model().objects.create_user(username="user", password="secret"))
+        self.mlf = Fahrzeug.objects.create(typ="MLF", funkrufname="FL Pürten 47/1")
+        self.mzf = Fahrzeug.objects.create(typ="MZF", funkrufname="FL Pürten 11/1")
+        self.anna = Mitglied.objects.create(name="A", vorname="Anna")
+        self.bernd = Mitglied.objects.create(name="B", vorname="Bernd")
+
+    def _post(self, zeilen, **extra):
+        data = {
+            "titel": "Übung",
+            "start_dt_0": "2026-04-01", "start_dt_1": "18:00",
+            "ende_dt_0": "2026-04-01", "ende_dt_1": "20:00",
+            "fv-TOTAL_FORMS": "1", "fv-0-fahrzeug": self.mlf.pk,
+            "tn-TOTAL_FORMS": str(len(zeilen)), "tn-INITIAL_FORMS": "0",
+        }
+        for prefix in ("ab", "an"):
+            data[f"{prefix}-TOTAL_FORMS"] = "0"
+        for prefix in ("fv", "ab", "an"):
+            data[f"{prefix}-INITIAL_FORMS"] = "0"
+        for i, (mitglied, felder) in enumerate(zeilen):
+            data[f"tn-{i}-mitglied_id"] = mitglied.pk
+            data.update({f"tn-{i}-{k}": v for k, v in felder.items()})
+        data.update(extra)
+        with mock.patch("dienst.views.render_html_to_pdf_bytes", return_value=b"%PDF-test") as pdf:
+            response = self.client.post(reverse("dienst_neu"), data)
+        self.pdf_html = pdf.call_args.args[0] if pdf.called else ""
+        return response
+
+    def test_kombination_im_pdf_und_auf_der_detailseite(self):
+        r = self._post([
+            (self.anna, {"selected": "on", "fahrzeug": self.mlf.pk, "gruppenfuehrer": "on"}),
+            (self.bernd, {"selected": "on", "fahrzeug": "geraetehaus"}),
+        ])
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("<td>47/1 G</td>", self.pdf_html)
+        self.assertIn("<td>Gerätehaus</td>", self.pdf_html)
+        self.assertContains(self.client.get(r["Location"]), "<td>47/1 G</td>")
+
+    def test_nicht_teilnehmende_werden_nicht_gespeichert(self):
+        self._post([(self.anna, {"fahrzeug": self.mlf.pk, "maschinist": "on"})])
+        self.assertEqual(DienstTeilnahme.objects.count(), 0)
+
+    def test_nur_oben_gewaehlte_fahrzeuge_erlaubt(self):
+        zeile = [(self.anna, {"selected": "on", "fahrzeug": self.mzf.pk})]
+        self.assertContains(self._post(zeile), "Fahrzeuge“ nicht ausgewählt", status_code=400)
+        # Oben wieder gelöschte Fahrzeuge zählen nicht
+        zeile = [(self.anna, {"selected": "on", "fahrzeug": self.mlf.pk})]
+        self.assertEqual(self._post(zeile, **{"fv-0-DELETE": "on"}).status_code, 400)
+        self.assertEqual(Dienst.objects.count(), 0)
+
+    def test_auswahl_bleibt_nach_formularfehler_erhalten(self):
+        r = self._post([(self.anna, {"selected": "on", "fahrzeug": self.mlf.pk})], titel="")
+        self.assertContains(r, f'<option value="{self.mlf.pk}" selected>FL Pürten 47/1</option>', html=True, status_code=400)
+
+    def test_funktion_ohne_fahrzeug_erlaubt(self):
+        r = self._post([(self.anna, {"selected": "on", "fahrzeug": "", "gruppenfuehrer": "on"})])
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("<td>G</td>", self.pdf_html)
+
+    def test_fehler_in_teilnehmerliste_nennt_namen(self):
+        r = self._post([(self.anna, {"selected": "on", "agt_minuten": "-1"})])
+        self.assertContains(r, "<li>A, Anna: ", status_code=400)
+
+    def test_badges_der_qualifikationen(self):
+        self.assertNotContains(self.client.get(reverse("dienst_neu")), "badge-")
+        Mitglied.objects.filter(pk=self.anna.pk).update(agt=True, gruppenfuehrer=True, maschinist=True)
+        for name in ("dienst_neu", "einsatz_neu"):
+            r = self.client.get(reverse(name))
+            for art, text in (("agt", "AGT"), ("gf", "GF"), ("ma", "MA")):
+                self.assertContains(r, f'badge-{art}"', count=1)
+                self.assertContains(r, f">{text}</span>", count=1)
+
+    def test_skripte_haben_versionierte_adresse(self):
+        html = self.client.get(reverse("dienst_neu")).content.decode()
+        for datei in ("js/app.js", "js/teilnahme.js", "css/app.css"):
+            self.assertRegex(html, rf"/static/{datei}\?v=\d+")
+
+    def test_darstellung(self):
+        d = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+        for felder, text in (
+            ({"fahrzeug": self.mzf, "maschinist": True}, "11/1 M"),
+            ({"fahrzeug": self.mzf, "gruppenfuehrer": True, "maschinist": True}, "11/1 G/M"),
+            ({"fahrzeug": self.mzf}, "11/1"),
+            ({"gruppenfuehrer": True}, "G"),
+            ({}, ""),
+            ({"fahrzeug_funktion": "47/1 A 20min"}, "47/1 A 20min"),  # Bericht vor v1.5
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(DienstTeilnahme(dienst=d, mitglied=self.anna, **felder).einteilung, text)
+        self.mzf.funkrufname = "Mehrzweckboot"
+        self.assertEqual(self.mzf.kurzname, "Mehrzweckboot")
+
+    def test_fahrzeug_und_geraetehaus_schliessen_sich_aus(self):
+        d = neuer_dienst(datetime(2026, 3, 1, 18, 0, tzinfo=BERLIN))
+        with self.assertRaises(ValidationError):
+            DienstTeilnahme(dienst=d, mitglied=self.anna, fahrzeug=self.mlf, geraetehaus=True).full_clean()

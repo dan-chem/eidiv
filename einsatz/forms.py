@@ -1,7 +1,7 @@
 # einsatz/forms.py
 from django import forms
 from django.forms import inlineformset_factory
-from core.forms import split_datetime_local_field
+from core.forms import FahrzeugSelect, split_datetime_local_field
 from core.models import Einsatzstichwort, Mitglied
 from .models import (
     Einsatz, EinsatzPerson, EinsatzLoeschwasser, EinsatzEinsatzmittel,
@@ -136,7 +136,7 @@ EinsatzFahrzeugFormSet = inlineformset_factory(
     model=EinsatzFahrzeug,
     fields=["fahrzeug", "kilometer", "stunden", "erforderlich"],
     widgets={
-        "fahrzeug": forms.Select(attrs={"class": "w-full border rounded px-2 py-1", "data-exclusive-select": "fahrzeug"}),
+        "fahrzeug": FahrzeugSelect(attrs={"class": "w-full border rounded px-2 py-1", "data-exclusive-select": "fahrzeug"}),
         "kilometer": forms.NumberInput(attrs={"class": "w-full border rounded px-2 py-1", "min": 0}),
         "stunden": forms.NumberInput(attrs={"class": "w-full border rounded px-2 py-1", "step": "0.01", "min": 0}),
     },

@@ -134,7 +134,7 @@
             <tr>
               <td>{{ row.mitglied }}{% if row.agt %} <span class="badge badge-agt">AGT</span>{% endif %}</td>
               <td>{{ row.jugendfeuerwehr|yesno:"Jugendfeuerwehr,Aktive" }}</td>
-              <td>{{ row.fahrzeug_funktion|default:"-" }}</td>
+              <td>{{ row.einteilung|default:"-" }}</td>
               <td>{{ row.agt_minuten|default_if_none:"-" }}</td>
             </tr>
           {% empty %}

@@ -18,14 +18,16 @@ from django.conf import settings
 from weasyprint import HTML, CSS
 from django.contrib.staticfiles import finders
 from django.http import HttpResponse
+from core.services.teilnahme import teilnahmen_speichern
 from core.utils.files import safe_filename
 
-from core.models import Mitglied                     # neu
 from core.forms import (
     TeilnahmeAlleMitgliederBaseFormSet,
     TeilnahmeAlleMitgliederForm,
-    formset_hinweise,
+    FahrzeugSelect,
+    formset_hinweise, gewaehlte_fahrzeuge,
     split_datetime_local_field,
+    teilnahme_hinweise,
     teilnahme_mitglieder,
     teilnahme_zeilen_aus_formset,
 )
@@ -77,7 +79,7 @@ DienstFahrzeugFormSet = inlineformset_factory(
     model=DienstFahrzeug,
     fields=["fahrzeug", "kilometer", "stunden"],
     widgets={
-        "fahrzeug": Select(attrs={**common, "data-exclusive-select": "fahrzeug"}),
+        "fahrzeug": FahrzeugSelect(attrs={**common, "data-exclusive-select": "fahrzeug"}),
         "kilometer": NumberInput(attrs={**common, "min": 0}),
         "stunden": NumberInput(attrs={**common, "min": 0, "step": "0.01"}),
     },
@@ -133,7 +135,9 @@ def dienst_neu(request):
         for f in ab_formset.forms:
             if 'erforderlich' in f.fields:
                 f.fields['erforderlich'].required = False
-        tn_formset = TeilnahmeFS(request.POST, prefix="tn")
+        tn_formset = TeilnahmeFS(
+            request.POST, prefix="tn", form_kwargs={"fahrzeuge": gewaehlte_fahrzeuge(fv_formset)},
+        )
 
         if form.is_valid() and fv_formset.is_valid() and ab_formset.is_valid() and an_formset.is_valid() and tn_formset.is_valid():
             with transaction.atomic():
@@ -145,23 +149,7 @@ def dienst_neu(request):
                 ab_formset.instance = d; ab_formset.save()
                 an_formset.instance = d; an_formset.save()
 
-                members = {m.id: m for m in Mitglied.objects.all()}
-                existing = {t.mitglied_id: t for t in d.dienstteilnahme_set.all()}
-                for cd in tn_formset.cleaned_data:
-                    mid = cd["mitglied_id"]
-                    selected = bool(cd.get("selected"))
-                    funk = cd.get("fahrzeug_funktion") or ""
-                    agt_min = cd.get("agt_minuten")
-                    is_agt = bool(members.get(mid) and members[mid].agt)
-
-                    if selected:
-                        obj = existing.get(mid) or DienstTeilnahme(dienst=d, mitglied_id=mid)
-                        obj.fahrzeug_funktion = funk
-                        obj.agt_minuten = agt_min if is_agt and agt_min is not None else None
-                        obj.full_clean(); obj.save()
-                    else:
-                        if mid in existing:
-                            existing[mid].delete()
+                teilnahmen_speichern(DienstTeilnahme, tn_formset, dienst=d)
 
             # PDF und Mail nach dem Speichern: Fehler fuehren nur zu einem Warnhinweis,
             # damit der Nutzer nicht erneut speichert und ein Duplikat entsteht.
@@ -200,7 +188,7 @@ def dienst_neu(request):
                 "tn_rows_jf": tn_rows_jf,
                 "tabellen_hinweise": formset_hinweise(
                     ("Fahrzeuge", fv_formset), ("Anhänger", an_formset), ("Abrollbehälter", ab_formset),
-                ),
+                ) + teilnahme_hinweise(tn_rows_active + tn_rows_jf),
             }, status=400)
     else:
         d = Dienst()
@@ -217,7 +205,7 @@ def dienst_neu(request):
         members_active, members_jf = teilnahme_mitglieder()
         members = members_active + members_jf
         initial = [{
-            "mitglied_id": m.id, "selected": False, "fahrzeug_funktion": "", "agt_minuten": None
+            "mitglied_id": m.id, "selected": False, "agt_minuten": None
         } for m in members]
         tn_formset = TeilnahmeFS(prefix="tn", initial=initial)
 
@@ -241,6 +229,7 @@ def dienst_detail(request, pk: int):
             "dienstanhaenger_set__anhaenger",
             "dienstabrollbehaelter_set__abrollbehaelter",
             "dienstteilnahme_set__mitglied",
+            "dienstteilnahme_set__fahrzeug",
         ),
         pk=pk,
     )

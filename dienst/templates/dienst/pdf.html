@@ -101,7 +101,7 @@
         {% if not t.jugendfeuerwehr %}
           <tr>
             <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.agt %} (AGT){% endif %}</td>
-            <td>{{ t.fahrzeug_funktion|default:"—" }}</td>
+            <td>{{ t.einteilung|default:"—" }}</td>
             <td style="text-align:right;">{{ t.agt_minuten|default:"—" }}</td>
           </tr>
         {% endif %}
@@ -124,7 +124,7 @@
         {% if t.jugendfeuerwehr %}
           <tr>
             <td>{{ t.mitglied.name }}, {{ t.mitglied.vorname }}{% if t.agt %} (AGT){% endif %}</td>
-            <td>{{ t.fahrzeug_funktion|default:"—" }}</td>
+            <td>{{ t.einteilung|default:"—" }}</td>
             <td style="text-align:right;">{{ t.agt_minuten|default:"—" }}</td>
           </tr>
         {% endif %}

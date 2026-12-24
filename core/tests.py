@@ -17,7 +17,7 @@ class VersionContextProcessorTests(TestCase):
             "eidiv.context_processors.os.environ",
             {"GIT_TAG": "", "VERSION": ""},
         ):
-            self.assertEqual(git_tag(None)["GIT_TAG"], "v1.4.2")
+            self.assertEqual(git_tag(None)["GIT_TAG"], "v1.5.0")
 
     def test_deployment_version_can_override_application_release(self):
         with patch.dict("eidiv.context_processors.os.environ", {"GIT_TAG": "v9.9"}):

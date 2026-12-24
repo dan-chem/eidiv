@@ -38,6 +38,7 @@
     <thead>
       <tr class="text-left">
         <th>Nr.</th>
+        <th>Kategorie</th>
         <th>Stichwort</th>
         <th>Ort</th>
         <th>Beginn</th>
@@ -49,17 +50,18 @@
       {% for obj in page_obj %}
       <tr>
         <td class="whitespace-nowrap"><a href="{% url 'einsatz_detail' obj.pk %}" class="font-mono font-semibold text-slate-900 hover:text-brand-700">{{ obj.nummer_formatiert }}</a><div class="font-mono text-xs text-slate-400">{{ obj.kennung }}</div></td>
-        <td>{% if obj.stichwort.kategorie %}<span class="kat kat-{{ obj.stichwort.kategorie }}">{{ obj.stichwort.get_kategorie_display }}</span> {% endif %}{{ obj.stichwort }}</td>
+        <td class="whitespace-nowrap"><span class="kat kat-{{ obj.stichwort.kategorie }}">{{ obj.stichwort.get_kategorie_display }}</span></td>
+        <td>{{ obj.stichwort }}</td>
         <td>{{ obj.einsatzgemeinde|default:obj.objektname|default:"–" }}</td>
-        <td class="whitespace-nowrap">{{ obj.start_dt|date:"d.m.Y H:i" }}</td>
-        <td class="whitespace-nowrap">{{ obj.ende_dt|date:"d.m.Y H:i" }}</td>
+        <td>{{ obj.start_dt|date:"d.m.Y H:i" }}</td>
+        <td>{{ obj.ende_dt|date:"d.m.Y H:i" }}</td>
         <td class="whitespace-nowrap text-right">
           <a href="{% url 'einsatz_detail' obj.pk %}" class="btn-link">Details</a>
           <a href="{% url 'einsatz_pdf' obj.pk %}" class="btn-link">PDF</a>
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="6" class="py-10 text-center text-slate-500">Keine Einträge gefunden.</td></tr>
+      <tr><td colspan="7" class="py-10 text-center text-slate-500">Keine Einträge gefunden.</td></tr>
       {% endfor %}
     </tbody>
   </table>

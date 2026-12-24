@@ -15,10 +15,11 @@ from django.utils.html import format_html_join
 
 from core.forms import (
     TeilnahmeAlleMitgliederBaseFormSet, TeilnahmeAlleMitgliederForm,
-    formset_hinweise, teilnahme_mitglieder, teilnahme_zeilen_aus_formset,
+    formset_hinweise, gewaehlte_fahrzeuge, teilnahme_hinweise, teilnahme_mitglieder, teilnahme_zeilen_aus_formset,
 )
-from core.models import Mitglied, Einsatzstichwort
+from core.models import Einsatzstichwort
 from core.services.mail import KEINE_EMPFAENGER_HINWEIS, send_mail_with_pdf_to_active
+from core.services.teilnahme import teilnahmen_speichern
 from core.utils.files import safe_filename
 
 from .models import Einsatz, EinsatzTeilnahme
@@ -63,7 +64,9 @@ def einsatz_neu(request):
         of_fs = EinsatzOrtsfeuerwehrFormSet(request.POST, instance=e, prefix="of")
         zs_fs = ZusatzstelleFormSet(request.POST, instance=e, prefix="zs")
 
-        tn_formset = TeilnahmeFS(request.POST, prefix="tn")
+        tn_formset = TeilnahmeFS(
+            request.POST, prefix="tn", form_kwargs={"fahrzeuge": gewaehlte_fahrzeuge(vf_fs)},
+        )
 
         forms_valid = all([
             form.is_valid(), person_form.is_valid(),
@@ -93,23 +96,7 @@ def einsatz_neu(request):
                 of_fs.instance = e; of_fs.save()
                 zs_fs.instance = e; zs_fs.save()
 
-                members = {m.id: m for m in Mitglied.objects.all()}
-                existing = {t.mitglied_id: t for t in e.einsatzteilnahme_set.all()}
-                for cd in tn_formset.cleaned_data:
-                    mid = cd["mitglied_id"]
-                    selected = bool(cd.get("selected"))
-                    funk = cd.get("fahrzeug_funktion") or ""
-                    agt_min = cd.get("agt_minuten")
-                    is_agt = bool(members.get(mid) and members[mid].agt)
-
-                    if selected:
-                        obj = existing.get(mid) or EinsatzTeilnahme(einsatz=e, mitglied_id=mid)
-                        obj.fahrzeug_funktion = funk
-                        obj.agt_minuten = agt_min if is_agt and agt_min is not None else None
-                        obj.full_clean(); obj.save()
-                    else:
-                        if mid in existing:
-                            existing[mid].delete()
+                teilnahmen_speichern(EinsatzTeilnahme, tn_formset, einsatz=e)
 
             # PDF und Mail nach dem Speichern: Fehler fuehren nur zu einem Warnhinweis,
             # damit der Nutzer nicht erneut speichert und ein Duplikat entsteht.
@@ -153,7 +140,7 @@ def einsatz_neu(request):
                     ("Löschwasserentnahmestellen", lw_fs), ("Fahrzeuge", vf_fs),
                     ("Abrollbehälter", ab_fs), ("Anhänger", an_fs), ("Ortsfeuerwehren", of_fs),
                     ("Zusätzliche Stellen", zs_fs), ("Einsatzmittel", em_fs),
-                ),
+                ) + teilnahme_hinweise(tn_rows_active + tn_rows_jf),
             }, status=400)
     else:
         e = Einsatz()
@@ -173,7 +160,6 @@ def einsatz_neu(request):
         initial = [{
             "mitglied_id": m.id,
             "selected": False,
-            "fahrzeug_funktion": "",
             "agt_minuten": None,
         } for m in members]
         tn_formset = TeilnahmeFS(prefix="tn", initial=initial)
@@ -210,6 +196,7 @@ def einsatz_detail(request, pk: int):
             "einsatzzusatzstelle_set__zusatzstelle",
             "einsatzeinsatzmittel_set__einsatzmittel",
             "einsatzteilnahme_set__mitglied",
+            "einsatzteilnahme_set__fahrzeug",
         ),
         pk=pk,
     )

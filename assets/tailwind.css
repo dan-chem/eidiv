@@ -129,6 +129,8 @@
     vertical-align: middle;
   }
   .badge-agt { background: var(--ok-50); color: var(--ok-700); }
+  .badge-gf { @apply bg-blue-100 text-blue-800; }   /* Gruppenfuehrer */
+  .badge-ma { @apply bg-slate-200 text-slate-700; } /* Maschinist */
   .badge-jf  { background: var(--info-50); color: var(--info-700); }
 
   /* Speichern-Button waehrend des Absendens (static/js/app.js) */

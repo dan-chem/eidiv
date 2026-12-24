@@ -1,45 +1,74 @@
-// Teilnehmerliste (Einsatz- und Dienst-Formular): Eingaben je Teilnahme freischalten, AGT-Minuten nur fuer AGT, Live-Suche.
-// Teilnahme-Checkbox steuert Eingaben; AGT-Minuten nur für AGT-Mitglieder
+// Teilnehmerliste (Einsatz- und Dienst-Formular): Eingaben je Teilnahme freischalten, AGT-Minuten nur
+// fuer AGT, Fahrzeugauswahl passend zum Abschnitt "Fahrzeuge", Live-Suche, Zaehler.
 (function(){
   const rows = document.querySelectorAll('#tn_tbody_active tr[data-search], #tn_tbody_jf tr[data-search]');
   function updateRow(tr){
-    const isAGT = tr.getAttribute('data-agt') === '1';
-    const cb = tr.querySelector('input[type="checkbox"]');
-    const fun = tr.querySelector('input[name$="-fahrzeug_funktion"]');
+    const cb = tr.querySelector('input[name$="-selected"]');
     const agt = tr.querySelector('input[name$="-agt_minuten"]');
-    const agtTd = agt ? agt.closest('td') : null;
-    if (!cb || !fun || !agt || !agtTd) return;
-
+    if (!cb || !agt) return;
     const checked = cb.checked;
 
-    // Fahrzeug/Funktion nur bei Teilnahme
-    fun.disabled = !checked;
+    // Fahrzeug, Gruppenführer und Maschinist nur bei Teilnahme
+    tr.querySelectorAll('select[data-teilnahme-fahrzeug], input[name$="-gruppenfuehrer"], input[name$="-maschinist"]').forEach(feld => {
+      feld.disabled = !checked;
+      if (checked) return;
+      if (feld.type === 'checkbox') feld.checked = false;
+      else feld.value = '';
+    });
 
-    // AGT-Minuten:
-    if (isAGT) {
-      // AGT-Mitglied → Feld nur bei Teilnahme aktiv, keine starke Ausgrauung
-      agt.disabled = !checked;
-      agtTd.classList.remove('agt-off');
-    } else {
-      // KEIN AGT → Feld immer disabled und deutlich ausgegraut
-      agt.value = "";
-      agt.disabled = true;
-      agtTd.classList.add('agt-off');
-    }
-
-    if (!checked) {
-      fun.value = "";
-      // bei AGT lassen wir agt leer, aber keine agt-off Markierung (nur Nicht-AGT ist "deutlich" grau)
-      if (isAGT) agt.value = "";
-    }
+    // AGT-Minuten nur für AGT-Mitglieder (sonst deutlich ausgegraut) und nur bei Teilnahme
+    const isAGT = tr.getAttribute('data-agt') === '1';
+    agt.disabled = !isAGT || !checked;
+    if (agt.disabled) agt.value = '';
+    agt.closest('td').classList.toggle('agt-off', !isAGT);
   }
   rows.forEach(tr => {
-    const cb = tr.querySelector('input[type="checkbox"]');
-    if (cb) {
-      cb.addEventListener('change', () => updateRow(tr));
-      updateRow(tr); // initial
-    }
+    tr.querySelector('input[name$="-selected"]')?.addEventListener('change', () => updateRow(tr));
+    updateRow(tr); // initial
   });
+})();
+
+// Fahrzeugauswahl je Person: nur die oben gewählten Fahrzeuge (nur Funkrufname) und das Gerätehaus.
+// Lauscht am document, also nachdem app.js (am body) gelöschte Zeilen ausgeblendet hat.
+(function(){
+  const auswahlen = document.querySelectorAll('select[data-teilnahme-fahrzeug]');
+  const hinweis = document.querySelector('[data-fahrzeug-hinweis]');
+
+  function gewaehlteFahrzeuge(){
+    const fahrzeuge = new Map();
+    document.querySelectorAll('select[data-exclusive-select="fahrzeug"]').forEach(select => {
+      const row = select.closest('tr');
+      if (!select.value || (row && row.style.display === 'none')) return;
+      fahrzeuge.set(select.value, select.selectedOptions[0].dataset.funkrufname);
+    });
+    return fahrzeuge;
+  }
+
+  function aktualisiere(){
+    const fahrzeuge = gewaehlteFahrzeuge();
+    let entfernt = 0;
+    auswahlen.forEach(select => {
+      const bisher = select.value;
+      // "—" und "Gerätehaus" bleiben immer stehen
+      Array.from(select.options).forEach(option => { if (/^\d+$/.test(option.value)) option.remove(); });
+      fahrzeuge.forEach((name, id) => select.add(new Option(name, id)));
+      select.value = bisher;
+      if (select.selectedIndex === -1) { select.value = ''; entfernt += 1; }
+    });
+    if (entfernt && hinweis) {
+      hinweis.textContent = (entfernt === 1 ? 'Bei 1 Person' : `Bei ${entfernt} Personen`)
+        + ' wurde das Fahrzeug zurückgesetzt, weil es oben nicht mehr ausgewählt ist. Bitte neu zuordnen.';
+      hinweis.hidden = false;
+    }
+  }
+  document.addEventListener('change', event => {
+    if (event.target.matches('select[data-exclusive-select="fahrzeug"]')) aktualisiere();
+  });
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-action="remove-form-row"]')) aktualisiere();
+  });
+  document.addEventListener('htmx:afterSwap', aktualisiere);
+  aktualisiere();
 })();
 
 // Live-Suche: nur Datenzeilen filtern (nicht die Buchstaben-Köpfe)
@@ -73,7 +102,7 @@
   const wortEl = zaehler.querySelector('[data-zaehler-wort]');
   const jfWrap = zaehler.querySelector('[data-zaehler-jf-wrap]');
   const jfEl = zaehler.querySelector('[data-zaehler-jf]');
-  const sel = 'tr[data-search] input[type="checkbox"]';
+  const sel = 'tr[data-search] input[name$="-selected"]';
 
   function zaehle(){
     const aktiv = document.querySelectorAll('#tn_tbody_active ' + sel + ':checked').length;

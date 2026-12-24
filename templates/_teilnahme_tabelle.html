@@ -1,0 +1,43 @@
+{# Teilnehmertabelle fuer Einsatz- und Dienst-Formular. Parameter: rows, tbody_id #}
+<div class="mb-4 overflow-x-auto">
+<table class="w-full text-sm">
+  <thead>
+    <tr class="text-left border-b">
+      <th class="py-2 pr-2" style="width:90px;">Teilnahme</th>
+      <th class="py-2 pr-2">Mitglied</th>
+      <th class="py-2 pr-2" style="min-width:150px;">Fahrzeug</th>
+      <th class="py-2 pr-2 text-center" style="width:110px;">Gruppenführer</th>
+      <th class="py-2 pr-2 text-center" style="width:90px;">Maschinist</th>
+      <th class="py-2" style="width:100px;">AGT (Min)</th>
+    </tr>
+  </thead>
+  <tbody id="{{ tbody_id }}">
+    {% for row in rows %}
+      {% if row.show_initial %}
+        <tr class="bg-gray-50">
+          <td colspan="6" class="py-1 font-semibold">{{ row.initial }}</td>
+        </tr>
+      {% endif %}
+      <tr class="border-b"
+          data-agt="{{ row.m.agt|yesno:'1,0' }}"
+          data-search="{{ row.m.name }}, {{ row.m.vorname }} {{ row.m.vorname }} {{ row.m.name }}">
+        <td class="py-1 pr-2">{{ row.form.selected }} {{ row.form.mitglied_id }}</td>
+        <td class="py-1 pr-2">
+          <div class="flex items-center justify-between gap-3">
+            <span>{{ row.m.name }}, {{ row.m.vorname }}</span>
+            <span class="flex shrink-0 gap-1">
+              {% if row.m.agt %}<span class="badge badge-agt" title="Atemschutzgeräteträger">AGT</span>{% endif %}
+              {% if row.m.gruppenfuehrer %}<span class="badge badge-gf" title="Gruppenführer">GF</span>{% endif %}
+              {% if row.m.maschinist %}<span class="badge badge-ma" title="Maschinist">MA</span>{% endif %}
+            </span>
+          </div>
+        </td>
+        <td class="py-1 pr-2">{{ row.form.fahrzeug }}{% if row.form.fahrzeug.errors %}<div class="text-red-600 text-xs">{{ row.form.fahrzeug.errors|join:", " }}</div>{% endif %}</td>
+        <td class="py-1 pr-2 text-center">{{ row.form.gruppenfuehrer }}</td>
+        <td class="py-1 pr-2 text-center">{{ row.form.maschinist }}</td>
+        <td class="py-1">{{ row.form.agt_minuten }}{% if row.form.agt_minuten.errors %}<div class="text-red-600 text-xs">{{ row.form.agt_minuten.errors|join:", " }}</div>{% endif %}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>

@@ -231,7 +231,8 @@ class EinsatzEinsatzmittel(models.Model):
 class EinsatzTeilnahme(TeilnahmeStatus):
     einsatz = models.ForeignKey(Einsatz, on_delete=models.CASCADE)
     mitglied = models.ForeignKey(Mitglied, on_delete=models.PROTECT)
-    fahrzeug_funktion = models.CharField(max_length=80, blank=True)
+    # Freitext aus Berichten vor v1.5; neue Berichte nutzen fahrzeug/geraetehaus/gruppenfuehrer/maschinist
+    fahrzeug_funktion = models.CharField(max_length=80, blank=True, verbose_name="Fahrzeug/Funktion (Freitext, alt)")
     agt_minuten = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:

@@ -122,6 +122,16 @@ class EinsatzDisplayTests(TestCase):
         self.assertEqual(response["Content-Type"], "application/pdf")
 
 
+class KategorieFarbenTests(TestCase):
+    def test_app_css_enthaelt_farben_aller_kategorien(self):
+        # Die Klassen werden im Template zusammengesetzt und stehen deshalb in der safelist von Tailwind
+        from django.conf import settings
+
+        css = (settings.BASE_DIR / "static/css/app.css").read_text(encoding="utf-8")
+        for kategorie, _ in Einsatzstichwort.KATEGORIE_CHOICES:
+            self.assertIn(f".kat-{kategorie}{{", css)
+
+
 class EinsatzNummernUndStornoTests(TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_superuser(username="admin", password="secret")
@@ -178,7 +188,7 @@ class EinsatzNeuTests(TestCase):
         self.stichwort = Einsatzstichwort.objects.create(bezeichnung="Fehlalarm BMA", kategorie=Einsatzstichwort.KAT_SONST)
         MailEmpfaenger.objects.create(email="fuehrung@example.org")
 
-    def _post(self, **person):
+    def _post(self, felder=None, **person):
         from unittest import mock
 
         data = {
@@ -194,6 +204,7 @@ class EinsatzNeuTests(TestCase):
         for prefix in ("lw", "em", "vf", "ab", "an", "of", "zs", "tn"):
             data[f"{prefix}-TOTAL_FORMS"] = "0"
             data[f"{prefix}-INITIAL_FORMS"] = "0"
+        data.update(felder or {})
         with mock.patch("einsatz.views.render_html_to_pdf_bytes", return_value=b"%PDF-test"):
             return self.client.post(reverse("einsatz_neu"), data)
 
@@ -295,3 +306,23 @@ class EinsatzNeuTests(TestCase):
         r = self.client.get(reverse("einsatz_htmx_add_fahrzeug"))
         self.assertNotContains(r, "display:none")
         self.assertNotContains(r, "-DELETE")
+
+    def test_einteilung_und_agt_minuten_werden_gespeichert(self):
+        from core.models import Fahrzeug, Mitglied
+
+        from .models import EinsatzTeilnahme
+
+        fahrzeug = Fahrzeug.objects.create(typ="MLF", funkrufname="FL Pürten 47/1")
+        agt = Mitglied.objects.create(name="A", vorname="Anna", agt=True)
+        ohne = Mitglied.objects.create(name="B", vorname="Bernd")
+        felder = {"vf-TOTAL_FORMS": "1", "vf-0-fahrzeug": fahrzeug.pk, "tn-TOTAL_FORMS": "2"}
+        for i, m in enumerate((agt, ohne)):
+            felder.update({
+                f"tn-{i}-mitglied_id": m.pk, f"tn-{i}-selected": "on", f"tn-{i}-fahrzeug": fahrzeug.pk,
+                f"tn-{i}-maschinist": "on", f"tn-{i}-agt_minuten": "20",
+            })
+        self.assertEqual(self._post(felder=felder).status_code, 302)
+        self.assertEqual(
+            [(t.einteilung, t.agt_minuten) for t in EinsatzTeilnahme.objects.all()],
+            [("47/1 M", 20), ("47/1 M", None)],
+        )

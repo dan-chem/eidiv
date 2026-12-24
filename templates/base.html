@@ -1,12 +1,12 @@
-{% load static %}
+{% load static assets %}
 <!doctype html>
 <html lang="de">
 <head>
-  <link rel="stylesheet" href="{% static 'css/print.css' %}" media="print">
+  <link rel="stylesheet" href="{% asset 'css/print.css' %}" media="print">
   <meta charset="utf-8">
   <title>EiDiV</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/app.css' %}">
   <script src="{% static 'vendor/htmx-1.9.12.min.js' %}"></script>
 </head>
 <body class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
@@ -52,6 +52,6 @@
     </div>
   </footer>
 
-  <script src="{% static 'js/app.js' %}"></script>
+  <script src="{% asset 'js/app.js' %}"></script>
 </body>
 </html>

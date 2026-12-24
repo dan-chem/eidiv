@@ -12,8 +12,8 @@ from .models import (
 @admin.register(Mitglied)
 class MitgliedAdmin(admin.ModelAdmin):
     search_fields = ("name", "vorname")
-    list_display = ("name", "vorname", "aktiv", "agt", "hauptamtlich", "jugendfeuerwehr")
-    list_filter = ("aktiv", "agt", "hauptamtlich", "jugendfeuerwehr")
+    list_display = ("name", "vorname", "aktiv", "agt", "gruppenfuehrer", "maschinist", "hauptamtlich", "jugendfeuerwehr")
+    list_filter = ("aktiv", "agt", "gruppenfuehrer", "maschinist", "hauptamtlich", "jugendfeuerwehr")
     actions = ("mitglieder_deaktivieren", "mitglieder_aktivieren")
 
     @admin.action(description="Ausgewählte Mitglieder deaktivieren (ausgeschieden)")

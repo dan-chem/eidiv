@@ -1,4 +1,6 @@
 # core/models.py
+import re
+
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -6,6 +8,8 @@ class Mitglied(models.Model):
     name = models.CharField(max_length=80)
     vorname = models.CharField(max_length=80)
     agt = models.BooleanField(default=False, verbose_name="Atemschutzgeräteträger")
+    gruppenfuehrer = models.BooleanField(default=False, verbose_name="Gruppenführer")
+    maschinist = models.BooleanField(default=False, verbose_name="Maschinist")
     hauptamtlich = models.BooleanField(default=False)
     kommandant = models.BooleanField(default=False)
     stv_kommandant = models.BooleanField(default=False)
@@ -32,6 +36,12 @@ class Fahrzeug(models.Model):
 
     def __str__(self):
         return f"{self.funkrufname} ({self.typ})"
+
+    @property
+    def kurzname(self):
+        """Nummer am Ende des Funkrufnamens ("FL Pürten 47/1" -> "47/1"), sonst der ganze Name."""
+        treffer = re.search(r"\d+(?:/\d+)+$", self.funkrufname.strip())
+        return treffer.group() if treffer else self.funkrufname
 
 class Abrollbehaelter(models.Model):
     typ = models.CharField(max_length=80)
@@ -168,9 +178,10 @@ class BerichtQuerySet(models.QuerySet):
 
 class TeilnahmeStatus(models.Model):
     """
-    Status des Mitglieds zum Zeitpunkt der Teilnahme (gemeinsame Basis der Teilnahme-Modelle).
+    Gemeinsame Basis der Teilnahme-Modelle: Status des Mitglieds zum Zeitpunkt der Teilnahme
+    und Einteilung (Fahrzeug oder Gerätehaus, Gruppenführer, Maschinist).
 
-    Wird beim Anlegen vom Mitglied kopiert und danach nicht mehr veraendert, damit bestehende
+    Der Status wird beim Anlegen vom Mitglied kopiert und danach nicht mehr veraendert, damit bestehende
     Berichte gleich bleiben, wenn jemand z. B. von der Jugendfeuerwehr zu den Aktiven wechselt.
     Nur wenn in einer Zeile ein anderes Mitglied eingetragen wird, wird der Status neu kopiert.
     """
@@ -180,8 +191,20 @@ class TeilnahmeStatus(models.Model):
     hauptamtlich = models.BooleanField(default=False, editable=False)
     jugendfeuerwehr = models.BooleanField(default=False, editable=False, verbose_name="Jugendfeuerwehr")
 
+    fahrzeug = models.ForeignKey(Fahrzeug, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    geraetehaus = models.BooleanField(default=False, verbose_name="Gerätehaus")
+    gruppenfuehrer = models.BooleanField(default=False, verbose_name="Gruppenführer")
+    maschinist = models.BooleanField(default=False, verbose_name="Maschinist")
+
     class Meta:
         abstract = True
+
+    @property
+    def einteilung(self):
+        """Ausgeschriebene Einteilung, z. B. "47/1 G"; bei Berichten vor v1.5 der damalige Freitext."""
+        ort = "Gerätehaus" if self.geraetehaus else (self.fahrzeug.kurzname if self.fahrzeug_id else "")
+        funktion = "/".join(k for k, gesetzt in (("G", self.gruppenfuehrer), ("M", self.maschinist)) if gesetzt)
+        return " ".join(teil for teil in (ort, funktion) if teil) or self.fahrzeug_funktion
 
     def uebernehme_status(self):
         if self.mitglied_id is None:
@@ -196,6 +219,8 @@ class TeilnahmeStatus(models.Model):
     def clean(self):
         super().clean()
         self.uebernehme_status()
+        if self.fahrzeug_id and self.geraetehaus:
+            raise ValidationError("Bitte entweder ein Fahrzeug oder das Gerätehaus angeben, nicht beides.")
         if self.agt_minuten is not None and self.agt_minuten < 0:
             raise ValidationError("AGT-Minuten dürfen nicht negativ sein.")
         if self.agt_minuten is not None and self.mitglied_id and not self.agt:
